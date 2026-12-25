@@ -270,6 +270,14 @@ export {
 
 export type { AttackOffer } from './invalidity/packages.js';
 
+export {
+  CLEARANCE_PACKAGES_TOOL,
+  ClearanceOfferSchema,
+  clearancePackageOffer,
+} from './clearance/packages.js';
+
+export type { ClearanceOffer } from './clearance/packages.js';
+
 export { OFFER_READERS } from './offer/tools.js';
 
 export type { OfferReadResult } from './offer/tools.js';

@@ -54,6 +54,8 @@ PatBeam says "playbook" where Goose says "recipe". Only the visible words differ
 
 **Invalidity / Opposition Attack** uses `offer_attack_packages` for the other side: 2 to 4 attacks with a route, a lead document and the attacks in order, compared on every independent claim and every likely fallback of the owner. The tool refuses a ground that the route does not have, a novelty attack with more than one document, and in Europe a later published application for inventive step. The rules are in `packages/patbeam-craft/src/invalidity/`, the method in the built-in skill `invalidity-analysis`.
 
+**Freedom-to-Operate First-Pass Screen** uses `offer_clearance_packages`: 2 to 4 packages that say what to do about each third-party right (design around, license, challenge, watch, full opinion and others). PatBeam puts "Not a freedom-to-operate opinion" and, for the US, the 35 U.S.C. §284 warning on top of the chooser. The tool refuses conclusions such as "infringes" or "free to operate", and a strong design-around of a right whose own claims were not read. The rules are in `packages/patbeam-craft/src/clearance/`, the method in the built-in skill `fto-triage`.
+
 These tools share the chooser and the common rules in `packages/patbeam-craft/src/offer/`. A new playbook needs only its own input schema, an entry in `offer/tools.ts`, and its own words in the chooser.
 
 ## Staying Cleanly Synced with Upstream Goose

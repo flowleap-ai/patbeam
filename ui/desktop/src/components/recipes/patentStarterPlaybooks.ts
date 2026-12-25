@@ -320,12 +320,17 @@ export const PATENT_STARTER_PLAYBOOKS: readonly PatentStarterPlaybook[] = Object
     category: 'search-risk',
     badge: 'Privilege-Safe Screen',
     skills: ['fto-triage', 'claim-chart'],
-    deliverables: ['Privilege-safe FTO risk register', 'EP/US legal-status & expiry log', 'Interactive FTO Risk View'],
+    deliverables: [
+      'Privilege-safe FTO risk register',
+      'EP/US legal-status & expiry log',
+      '2–4 packages to choose from, patent by patent',
+      'Optional interactive FTO Risk View',
+    ],
     recipe: {
       version: '1.0.0',
       title: 'Freedom-to-Operate First-Pass Screen',
       description:
-        'Run a recall-focused, privilege-safe FTO triage screen with mandatory non-opinion and §284 willfulness warnings, live EP/US status and expiry verification, and unread-claim gap tracking.',
+        'Screen a product for patents of others, with the privilege warnings, then choose what to do about each one: design around, license, challenge, watch or get a full opinion.',
       author: {
         contact: 'PatBeam',
         metadata: 'Built-in starter patent playbook',
@@ -334,14 +339,16 @@ export const PATENT_STARTER_PLAYBOOKS: readonly PatentStarterPlaybook[] = Object
         'Load `load_skill("fto-triage")` and `load_skill("claim-chart")` before starting, and follow the active `patent_doctrine.md` and `firm_style.md` guidance.',
         'Open every written output with the mandatory **NOT A FREEDOM-TO-OPERATE OPINION** banner and **35 U.S.C. §284 willfulness / attorney-client privilege** warning. Never issue unqualified "infringes" or "does not infringe" conclusions.',
         'Verify local product-specification passages via `find_passage` with clickable `patbeam://open` links, check live EP/US legal status, lapses, and expiry dates, and explicitly track unread claims or jurisdictions as coverage gaps.',
+        'Before you draft anything, show the attorney 2 to 4 complete packages with `offer_clearance_packages`. Each package says what happens with every patent or application, also with those whose claims could not be read. Use neutral words about claim elements. Recommend one package, then stop and wait for the choice.',
+        'After the attorney chooses, prepare exactly that package with the chosen options and extras. Contact nobody, and file nothing.',
         'Offer a filterable matter-scoped FTO Risk Register View via `create_app` with clickable `patbeam://open` citations; export a new Word report via `write_docx` only if asked (never overwrite an existing `.docx`; use `propose_docx_changes` if revising one).',
       ].join('\n\n'),
       prompt:
-        'Run a privilege-safe Freedom-to-Operate first-pass screen for {{ product_or_feature }} across target markets "{{ target_markets }}". Open with the mandatory non-opinion and §284 willfulness/privilege notice, verify live legal status and expiry, map key claims with unread-claim gap tracking, and flag high-priority references for counsel review.',
+        'Run a privilege-safe Freedom-to-Operate first-pass screen for {{ product_or_feature }} across target markets "{{ target_markets }}". Open with the mandatory non-opinion and §284 willfulness/privilege notice, verify live legal status and expiry, map key claims with unread-claim gap tracking, and flag high-priority references for counsel review. What matters most to the client: {{ priority }}. Then show me complete packages that say what to do about each patent. Draft nothing before I choose.',
       activities: [
         'Run privilege-safe FTO patent screen',
         'Verify EP/US legal status, lapses & expiry',
-        'Build FTO Risk Register View',
+        'Show me what we can do about each patent',
       ],
       parameters: [
         {
@@ -357,6 +364,20 @@ export const PATENT_STARTER_PLAYBOOKS: readonly PatentStarterPlaybook[] = Object
           requirement: 'optional',
           default: 'EP, DE, US',
           description: 'Target commercialization jurisdictions (e.g., EP, DE, US)',
+        },
+        {
+          key: 'priority',
+          input_type: 'select',
+          requirement: 'optional',
+          default: 'Not decided, recommend a balance',
+          options: [
+            'Not decided, recommend a balance',
+            'Keep the launch date',
+            'Keep the product as it is',
+            'Lowest risk',
+            'Low cost',
+          ],
+          description: 'What matters most to the client. The recommendation follows it.',
         },
       ],
     },

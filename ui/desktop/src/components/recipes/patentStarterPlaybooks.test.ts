@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   ATTACK_PACKAGES_TOOL,
+  CLEARANCE_PACKAGES_TOOL,
   DEFENCE_PACKAGES_TOOL,
   FILING_PLANS_TOOL,
   GRANT_PACKAGES_TOOL,
@@ -230,6 +231,9 @@ describe('PATENT_STARTER_PLAYBOOKS catalog integrity', () => {
     expect(ftoText).toMatch(/§\s*284/);
     expect(ftoText.toLowerCase()).toContain('willfulness');
     expect(ftoText.toLowerCase()).toContain('privilege');
+    expect(fto!.recipe.instructions).toContain(CLEARANCE_PACKAGES_TOOL);
+    expect(fto!.recipe.instructions).toContain('Contact nobody');
+    expect(fto!.recipe.prompt).toContain('Draft nothing before I choose');
 
     // Office Action and Basis/Spec QA playbooks must enforce staged .docx tracked changes without overwriting.
     for (const id of ['office-action-response-playbook', 'basis-and-spec-qa-audit']) {

@@ -117,6 +117,20 @@ const WORDS: Record<PackageOffer['kind'], OfferWords> = {
     button: 'Prepare package',
     placeholder: 'Other documents, grounds to leave out, or parts of another package',
   },
+  clearance: {
+    region: 'Clearance packages',
+    title: 'Choose what to do about each patent',
+    point: 'Patent or application',
+    pack: 'package',
+    protection: 'What the client could then do',
+    answers: 'What happens with each patent',
+    drafts: 'PatBeam then prepares',
+    requests: 'Steps, in this order',
+    basis: 'Passage',
+    noBasis: 'No passage found yet. Check it before you use this wording.',
+    button: 'Prepare package',
+    placeholder: 'Another design, markets to leave out, or parts of another package',
+  },
 };
 
 function DateNote({ offer }: { offer: PackageOffer }) {

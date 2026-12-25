@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EXAMPLE_FILING_OFFER } from '../../patbeam-craft/src/disclosure/fixture.js';
 import { EXAMPLE_GRANT_OFFER } from '../../patbeam-craft/src/grant/fixture.js';
+import { EXAMPLE_CLEARANCE_OFFER } from '../../patbeam-craft/src/clearance/fixture.js';
 import { EXAMPLE_ATTACK_OFFER } from '../../patbeam-craft/src/invalidity/fixture.js';
 import { EXAMPLE_DEFENCE_OFFER } from '../../patbeam-craft/src/opposition/fixture.js';
 import { EXAMPLE_OFFER } from '../../patbeam-craft/src/response/fixture.js';
@@ -145,5 +146,19 @@ describe('offer_attack_packages', () => {
     const refused = await call(offer, 'offer_attack_packages');
     expect(refused.isError).toBe(true);
     expect(refused.error).toContain('Package B, option “D1, the valve with a coated sealing face”');
+  });
+});
+
+describe('offer_clearance_packages', () => {
+  it('accepts the packages, and refuses a conclusion on infringement', async () => {
+    expect(await call(EXAMPLE_CLEARANCE_OFFER, 'offer_clearance_packages')).toMatchObject({
+      isError: false,
+      recommended: 'A',
+    });
+    const offer = structuredClone(EXAMPLE_CLEARANCE_OFFER);
+    offer.recommendation.reason = 'The product infringes P1.';
+    const refused = await call(offer, 'offer_clearance_packages');
+    expect(refused.isError).toBe(true);
+    expect(refused.error).toContain('recommendation.reason: "infringes" is a conclusion');
   });
 });
