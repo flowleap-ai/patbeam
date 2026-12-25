@@ -2198,9 +2198,10 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
     chatSidebar.toggleOpen();
   }, [chatSidebar, zoom.zoom]);
 
+  const { selectJobChat, removeJobChat } = workbench;
   const handleSidebarSelectChat = useCallback(
     (jobId: string, chatId: string) => {
-      void workbench.selectJobChat(chatId, jobId);
+      void selectJobChat(chatId, jobId);
       if (!isAgentVisible || zoomCoversAgent) {
         focusAgent();
       }
@@ -2208,18 +2209,18 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
         chatSidebar.setOpen(false);
       }
     },
-    [workbench.selectJobChat, isAgentVisible, zoomCoversAgent, focusAgent, chatSidebar]
+    [selectJobChat, isAgentVisible, zoomCoversAgent, focusAgent, chatSidebar]
   );
 
   const handleSidebarNewChat = useCallback(
     (jobId: string) => {
-      void workbench.selectJobChat(undefined, jobId);
+      void selectJobChat(undefined, jobId);
       focusAgent();
       if (typeof window !== 'undefined' && window.innerWidth < 930) {
         chatSidebar.setOpen(false);
       }
     },
-    [workbench.selectJobChat, focusAgent, chatSidebar]
+    [selectJobChat, focusAgent, chatSidebar]
   );
 
   const handleSidebarRenameChat = useCallback(async (chatId: string, newTitle: string) => {
@@ -2238,9 +2239,9 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
 
   const handleSidebarRemoveChat = useCallback(
     async (jobId: string, chatId: string) => {
-      await workbench.removeJobChat(chatId, jobId);
+      await removeJobChat(chatId, jobId);
     },
-    [workbench.removeJobChat]
+    [removeJobChat]
   );
 
   // Keyboard shortcuts: ⌘\ (Ctrl+\) toggles Agent panel; ⌘B (Ctrl+B) toggles chat sidebar
