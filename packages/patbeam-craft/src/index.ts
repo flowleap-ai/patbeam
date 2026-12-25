@@ -262,6 +262,14 @@ export {
 
 export type { DefenceOffer } from './opposition/packages.js';
 
+export {
+  ATTACK_PACKAGES_TOOL,
+  AttackOfferSchema,
+  attackPackageOffer,
+} from './invalidity/packages.js';
+
+export type { AttackOffer } from './invalidity/packages.js';
+
 export { OFFER_READERS } from './offer/tools.js';
 
 export type { OfferReadResult } from './offer/tools.js';

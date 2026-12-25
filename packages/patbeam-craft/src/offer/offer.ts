@@ -11,6 +11,8 @@ interface BasisWords {
   source: string;
   places: string;
   whenEmpty: string;
+  /** When the option needs a passage. Left out where only claim wording needs one. */
+  use?: string;
   risks: string;
 }
 
@@ -39,7 +41,7 @@ function choicesSchema(words: BasisWords) {
       .max(6)
       .default([])
       .describe(
-        `When the option words a claim: the basis in ${words.source}. Leave empty when none was found; the attorney then sees "${words.whenEmpty}".`
+        `${words.use ?? 'When the option words a claim: the basis'} in ${words.source}. Leave empty when none was found; the attorney then sees "${words.whenEmpty}".`
       ),
     risks: z.array(shortText(300)).max(5).default([]).describe(words.risks),
   });
@@ -105,7 +107,7 @@ export interface OfferedPackage {
 
 /** What the chooser shows, whatever tool the agent called. */
 export interface PackageOffer {
-  kind: 'response' | 'filing' | 'grant' | 'defence';
+  kind: 'response' | 'filing' | 'grant' | 'defence' | 'attack';
   subject: string;
   /** The date or the fact that the attorney has to confirm first. */
   dateNote?: string;
@@ -187,6 +189,7 @@ const HEADING: Record<PackageOffer['kind'], string> = {
   filing: 'Prepare filing plan',
   grant: 'Prepare grant package',
   defence: 'Prepare defence package',
+  attack: 'Prepare attack package',
 };
 
 /** The first line of the message, by which the workbench knows a choice that was already sent. */

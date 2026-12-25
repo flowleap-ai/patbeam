@@ -32,7 +32,12 @@ interface OfferWords {
   protection: string;
   answers: string;
   drafts: string;
+  /** The name of the ordered list of requests or attacks. */
+  requests: string;
+  basis: string;
   noBasis: string;
+  /** What the computed date is. Left out where the date note is a fact to confirm with the inventors. */
+  date?: string;
   button: string;
   placeholder: string;
 }
@@ -46,7 +51,10 @@ const WORDS: Record<PackageOffer['kind'], OfferWords> = {
     protection: 'Protection that remains',
     answers: 'Answer to each objection',
     drafts: 'PatBeam then drafts',
+    requests: 'Requests, in this order',
+    basis: 'Basis',
     noBasis: 'No basis found yet. Check it before you use this wording.',
+    date: 'Response period',
     button: 'Draft package',
     placeholder: 'Your own claim wording, points not to argue, or parts of another package',
   },
@@ -58,6 +66,8 @@ const WORDS: Record<PackageOffer['kind'], OfferWords> = {
     protection: 'Protection you can get',
     answers: 'How it deals with each question',
     drafts: 'PatBeam then prepares',
+    requests: 'Steps, in this order',
+    basis: 'Basis',
     noBasis: 'Not found in the disclosure yet. Ask the inventors before you use this wording.',
     button: 'Prepare plan',
     placeholder: 'Your own claim wording, countries, budget, or parts of another plan',
@@ -70,7 +80,10 @@ const WORDS: Record<PackageOffer['kind'], OfferWords> = {
     protection: 'Protection you get',
     answers: 'How it deals with each point',
     drafts: 'PatBeam then prepares',
+    requests: 'Requests, in this order',
+    basis: 'Basis',
     noBasis: 'No basis found yet. Check it before you use this wording.',
+    date: 'Response period',
     button: 'Prepare package',
     placeholder: 'Your own corrections, claim wording, or parts of another package',
   },
@@ -82,21 +95,40 @@ const WORDS: Record<PackageOffer['kind'], OfferWords> = {
     protection: 'Protection that remains',
     answers: 'Answer to each attack',
     drafts: 'PatBeam then drafts',
+    requests: 'Requests, in this order',
+    basis: 'Basis',
     noBasis: 'No basis found yet. Check it before you use this wording.',
+    date: 'Response period',
     button: 'Prepare package',
     placeholder: 'Your own fallback wording, points not to argue, or parts of another package',
+  },
+  attack: {
+    region: 'Attack packages',
+    title: 'Choose how to attack the patent',
+    point: 'Claim or fallback',
+    pack: 'package',
+    protection: 'What you can reach',
+    answers: 'How it hits each claim or fallback',
+    drafts: 'PatBeam then drafts',
+    requests: 'Attacks, in this order',
+    basis: 'Passage',
+    noBasis: 'No passage found yet. Check it before you use this wording.',
+    date: 'Time limit',
+    button: 'Prepare package',
+    placeholder: 'Other documents, grounds to leave out, or parts of another package',
   },
 };
 
 function DateNote({ offer }: { offer: PackageOffer }) {
   if (!offer.dateNote) return null;
-  return offer.kind === 'filing' ? (
+  const { date } = WORDS[offer.kind];
+  return date === undefined ? (
     <p className="mt-0.5 text-xs leading-[17px] text-text-primary">
       {offer.dateNote} Confirm it with the inventors.
     </p>
   ) : (
     <p className="mt-0.5 text-xs leading-[17px] text-text-secondary">
-      Response period: {offer.dateNote}. Computed by PatBeam. Confirm it in your docketing system.
+      {date}: {offer.dateNote.replace(/\.$/, '')}. Computed by PatBeam. Confirm it in your docketing system.
     </p>
   );
 }
@@ -162,15 +194,15 @@ function Comparison({ offer, selectedId }: { offer: PackageOffer; selectedId: st
   );
 }
 
-function Basis({ option, noBasis }: { option: ResponseChoiceOption; noBasis: string }) {
+function Basis({ option, words }: { option: ResponseChoiceOption; words: OfferWords }) {
   if (option.basis.length === 0) {
-    return option.claim_wording ? <p className="text-text-primary">{noBasis}</p> : null;
+    return option.claim_wording ? <p className="text-text-primary">{words.noBasis}</p> : null;
   }
   return (
     <ul className="flex flex-col gap-0.5">
       {option.basis.map(({ quote, place, link }) => (
         <li key={`${place} ${quote}`}>
-          Basis: “{quote}”,{' '}
+          {words.basis}: “{quote}”,{' '}
           {link ? (
             <button
               type="button"
@@ -201,12 +233,12 @@ function Basis({ option, noBasis }: { option: ResponseChoiceOption; noBasis: str
 
 function Choice({
   choice,
-  noBasis,
+  words,
   value,
   onChange,
 }: {
   choice: ResponseChoice;
-  noBasis: string;
+  words: OfferWords;
   value: string;
   onChange: (optionId: string) => void;
 }) {
@@ -241,7 +273,7 @@ function Choice({
               <p className="text-text-primary [overflow-wrap:anywhere]">“{option.claim_wording}”</p>
             )}
             <p>{option.effect}</p>
-            <Basis option={option} noBasis={noBasis} />
+            <Basis option={option} words={words} />
             {option.risks.map((risk) => (
               <p key={risk}>Risk: {risk}</p>
             ))}
@@ -281,13 +313,13 @@ function PackageDetails({
     <div className="flex flex-col gap-3 border-t border-border-secondary px-3 py-3 text-xs leading-[17px] text-text-secondary">
       <Lines title={words.protection} lines={[pack.protection]} />
       {pack.requests && pack.requests.length > 0 && (
-        <Lines title="Requests, in this order" lines={pack.requests} />
+        <Lines title={words.requests} lines={pack.requests} />
       )}
       {pack.choices.map((choice) => (
         <Choice
           key={choice.id}
           choice={choice}
-          noBasis={words.noBasis}
+          words={words}
           value={options[choice.id] ?? choice.suggested}
           onChange={(optionId) => onOption(choice.id, optionId)}
         />
@@ -360,7 +392,7 @@ export function ResponsePackages({ offer, onChoose }: ResponsePackagesProps) {
         ))}
         {offer.notRead.length > 0 && (
           <p className="mt-0.5 text-xs leading-[17px] text-text-primary">
-            Not read: {offer.notRead.join(', ')}
+            Not read in full: {offer.notRead.join(', ')}
           </p>
         )}
       </header>

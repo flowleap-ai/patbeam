@@ -52,6 +52,8 @@ PatBeam says "playbook" where Goose says "recipe". Only the visible words differ
 
 **Opposition Defence** uses `offer_defence_packages` for the owner of an opposed patent (EPO and DPMA): defend as granted, add fallbacks, limit now, or give the patent up. Each package lists its requests in order. The tool refuses an amended request that answers no attack, and an offer that does not say which texts were read or what is known about parallel court cases. The rules are in `packages/patbeam-craft/src/opposition/`, the method in the built-in skill `opposition-defence`.
 
+**Invalidity / Opposition Attack** uses `offer_attack_packages` for the other side: 2 to 4 attacks with a route, a lead document and the attacks in order, compared on every independent claim and every likely fallback of the owner. The tool refuses a ground that the route does not have, a novelty attack with more than one document, and in Europe a later published application for inventive step. The rules are in `packages/patbeam-craft/src/invalidity/`, the method in the built-in skill `invalidity-analysis`.
+
 These tools share the chooser and the common rules in `packages/patbeam-craft/src/offer/`. A new playbook needs only its own input schema, an entry in `offer/tools.ts`, and its own words in the chooser.
 
 ## Staying Cleanly Synced with Upstream Goose

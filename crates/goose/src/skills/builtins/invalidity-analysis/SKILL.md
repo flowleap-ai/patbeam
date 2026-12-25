@@ -2,7 +2,7 @@
 name: invalidity-analysis
 description: "Structured patent invalidity attack and fallback-claim stress test for EPO opposition, UPC/DE nullity, and USPTO IPR/PGR. For the owner of an opposed patent, use opposition-defence. Use when decomposing claims, applying EPC G 1/24 or US claim construction, running examiner-baseline and targeted prior-art searches, or charting Art. 54/56/123(2)/83/84 and §§102/103/112 attacks."
 metadata:
-  last_verified: "2026-12-21"
+  last_verified: "2026-12-25"
   freshness_window: "180d"
   jurisdictions: "EPO, USPTO, DE, PCT"
 ---
@@ -65,15 +65,29 @@ Keep every statutory ground strictly separated:
    - **EPO Art. 100(b) / 83 or US §112(a):** undue burden / lack of enablement or written description across the full claimed scope.
    - **US §112(b) / EPO Art. 84 (on amendments only, G 3/14):** indefiniteness / lack of clarity.
 
-## Step 5: Fallback Coverage Count, Deliverable & Round Report
+## Step 5: Fallback Coverage Count & Round Report
 
-1. **Deliver the structured analysis** in your reply (and offer `create_app` for an interactive Invalidity Claim Chart & Fallback Ladder View with clickable `patbeam://open` links):
-   - Critical date(s), legal status, forum/grounds posture, and search gaps.
+1. **Give the analysis** in your reply, short enough to choose from:
+   - Critical date(s), legal status with its source, routes that are open and until when, and search gaps.
    - Claim-construction notes (flagging G 1/24 or *Phillips*/BRI tensions).
-   - Element-by-element Invalidity Chart (verbatim quotes + pin-cites for every element; explicit combination rationale for every `Y` pair).
+   - Element-by-element chart for each independent claim (verbatim quotes + pin-cites; explicit combination rationale for every `Y` pair).
    - **Fallback Ladder Table** + objective coverage count line (`Claim 1: k of m elements disclosed; fallbacks: x of y covered (p partly); not covered: ...`) — **never invent arbitrary numeric "invalidity strength" scores**.
    - Ranked reference list (marking `NEW` vs. `of record`) + non-prior-art ground summary + reproducible Search Rounds log.
-2. **End with a Round Report** (format in `invalidity-analysis/references/fallback-and-combination-rules.md`) listing stable open-point IDs (`rung-3`, `element-1.2`, `date-...`, `search-...`) with recommended next searches, then wait for counsel's steer before running Round 1+.
+2. **Name the open points** with the stable IDs of the Round Report (`rung-3`, `element-1.2`, `date-...`, `search-...`). Offer a further search round as an extra in Step 6. Run it only when counsel asks for it.
+
+## Step 6: Offer Attack Packages (STOP BEFORE DRAFTING)
+
+Load `invalidity-analysis/references/attack-packages.md`. The attorney decides whether, where and how to attack. Draft nothing before they choose.
+
+1. **Name the targets**: every independent claim, and the fallbacks that the owner will probably use. An attack that reaches only claim 1 often leaves the client with a patent that still covers the product.
+2. **Build 2–4 packages** that lead to different results: another route, another lead document, or no attack now. Each package says how it hits **every** target, and what the owner can probably keep.
+3. **Give a choice of the lead document** or of the combination, with the verbatim passage for each one.
+4. **Show them** with `offer_attack_packages`. PatBeam displays a chooser. If the tool refuses the offer, correct what it names and call it again. If the tool is not available, write the same content in your reply: a table (targets × packages), the attacks in order, the choices, then the recommendation.
+5. **Stop.** Say in two or three sentences which package you recommend and why, and wait.
+
+> **Confirmation Gate**: Continue only after the attorney chooses. Their message names the package, the options, the extras, and their own instructions. Their instructions win over the package.
+
+**After the choice**, prepare exactly that package: the notice of opposition, the petition or the memo as a new Word file with `write_docx`, with a complete chart for every attack and a list of the evidence. Change an existing `.docx` only with `propose_docx_changes`. Offer `create_app` for an interactive Invalidity Claim Chart & Fallback Ladder View when the attorney asks for it.
 
 ## What This Skill Does Not Do
 
@@ -81,4 +95,5 @@ Keep every statutory ground strictly separated:
 - Does **not** evaluate litigation standing, IPR time bars (§315(b)), real-party-in-interest/privy issues, *Fintiv* discretionary denial, or statutory estoppel (§315(e)).
 - Does **not** rely on an Art. 54(3) EPC document for Art. 56 inventive step or raise Art. 84 clarity against unamended granted EP claims in opposition (G 3/14).
 - Does **not** fabricate citations, claim text, or priority dates, or treat unsearched/missing-key offices as clear of invalidating art.
+- Does **not** file anything, or compute binding deadlines.
 - Does **not** overwrite existing `.docx` files in the matter folder.

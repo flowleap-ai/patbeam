@@ -2,6 +2,11 @@ import type { z } from 'zod';
 import { FILING_PLANS_TOOL, FilingOfferSchema, filingPlanOffer } from '../disclosure/plans.js';
 import { GRANT_PACKAGES_TOOL, GrantOfferSchema, grantPackageOffer } from '../grant/packages.js';
 import {
+  ATTACK_PACKAGES_TOOL,
+  AttackOfferSchema,
+  attackPackageOffer,
+} from '../invalidity/packages.js';
+import {
   DEFENCE_PACKAGES_TOOL,
   DefenceOfferSchema,
   defencePackageOffer,
@@ -33,4 +38,5 @@ export const OFFER_READERS: ReadonlyMap<string, (input: unknown) => OfferReadRes
   [FILING_PLANS_TOOL, reader(FilingOfferSchema, filingPlanOffer)],
   [GRANT_PACKAGES_TOOL, reader(GrantOfferSchema, grantPackageOffer)],
   [DEFENCE_PACKAGES_TOOL, reader(DefenceOfferSchema, defencePackageOffer)],
+  [ATTACK_PACKAGES_TOOL, reader(AttackOfferSchema, attackPackageOffer)],
 ]);
