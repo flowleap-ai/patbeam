@@ -40,14 +40,25 @@
 
 ## 3. DPMA: Main Differences
 
-- The grounds are in §21 PatG. They include unlawful taking (*widerrechtliche Entnahme*), which the EPO does not have.
-- The period to reply is in the communication of the office. Read it there.
-- A hearing takes place if a party asks for it, or if the division finds it useful (§59(3) PatG). Ask for it in the reply.
-- If the opponent withdraws, the case goes on without them, except when unlawful taking was the only ground (§61(1) PatG).
-- On request, the Federal Patent Court can decide instead of the office under the conditions of §61(2) PatG.
-- An amendment must not make the patent broader (§22 PatG), and needs a basis as filed (§21(1) No. 4 PatG).
-- The practice on clarity and on late requests is not the same as at the EPO. Do not carry the EPO rules over `[review]`.
-- Appeal: usually one month after service of the decision (§73 PatG) `[review]`.
+> Sources: the Patent Act (PatG) and the DPMA guidelines for opposition (P 2797) in the edition of March 2022. A new edition of October 2025 exists and was not read. Check the points that rest on the guidelines against it `[review]`.
+
+| Point | Rule |
+| :--- | :--- |
+| **Grounds** | §21 PatG. They include unlawful taking (*widerrechtliche Entnahme*), which the EPO does not have. |
+| **Reply of the owner** | Normally 3 months, not 4. A first extension needs a request with reasons. Any further one needs a legitimate interest and the consent of the other parties (guidelines 9.3). The communication names the period. |
+| **Limits on an amendment** | Basis as filed (§21(1) No. 4 PatG), and not broader than granted (§22(1) PatG). An amendment that answers no ground for revocation is not admissible (guidelines 8). |
+| **Examination of an amendment** | An amended version is examined without a limit to the grounds for revocation (guidelines 2.2). So new wording can be attacked for more than the granted claims can. Lack of clarity that was already in the granted claims is not a ground (BGH X ZR 11/13, a nullity case). Whether new unclear wording is a bar was left open there `[review]`. |
+| **Hearing** | Takes place if a party asks for it, or if the division finds it useful (§59(3) PatG). Ask for it in the reply. |
+| **Withdrawal of the opponent** | The case goes on without them, except when unlawful taking was the only ground (§61(1) PatG). |
+| **Decision by the court** | On request, the Federal Patent Court can decide instead of the office under the conditions of §61(2) PatG. |
+| **Appeal** | Within **1 month** after service of the decision, in writing, to the DPMA (§73(2) PatG). There is a fee for each appellant. The Act does not require reasons in the appeal, unlike Art. 108 EPC. |
+
+### Late requests of the owner
+
+- Neither the Patent Act nor the guidelines have a rule like Rule 116 EPC or Art. 12 RPBA for the opposition. The cut-off for late amended claims in §83(4) PatG is for nullity cases only.
+- The other parties must get time to comment on new claims before the decision (guidelines 2.3). A late submission that delays a hearing can lead to an order to pay its costs (guidelines 2.2).
+- In the appeal, the Federal Patent Court finds the facts on its own initiative (§87(1) PatG). Where the Act has no rule, the Code of Civil Procedure applies as far as it fits (§99(1) PatG). How far the court can refuse a late request on that basis was not confirmed with a decision `[review]`.
+- So the EPO rules on late requests do not apply here. Still file each serious fallback with the reply, with reasons. That is the safe way.
 
 ## 4. Which Packages Fit
 
