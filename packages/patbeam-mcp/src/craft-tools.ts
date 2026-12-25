@@ -19,6 +19,8 @@ import {
   FilingOfferSchema,
   ATTACK_PACKAGES_TOOL,
   AttackOfferSchema,
+  CLEARANCE_PACKAGES_TOOL,
+  ClearanceOfferSchema,
   DEFENCE_PACKAGES_TOOL,
   DefenceOfferSchema,
   GRANT_PACKAGES_TOOL,
@@ -394,6 +396,7 @@ const offerFilingPlansInput = FilingOfferSchema.safeExtend(offerRoot);
 const offerGrantPackagesInput = GrantOfferSchema.safeExtend(offerRoot);
 const offerDefencePackagesInput = DefenceOfferSchema.safeExtend(offerRoot);
 const offerAttackPackagesInput = AttackOfferSchema.safeExtend(offerRoot);
+const offerClearancePackagesInput = ClearanceOfferSchema.safeExtend(offerRoot);
 
 const matterRootInput = z.object({ root: z.string().min(1).optional().catch(undefined) });
 
@@ -865,6 +868,25 @@ export function createCraftMcpTools(env: Env = process.env): McpToolEntry[] {
         try {
           const { root } = matterRootInput.parse(args ?? {});
           return textResult(await offerPackages(resolveMatterRoot(root, env), ATTACK_PACKAGES_TOOL, args ?? {}));
+        } catch (err) {
+          return textResult({ error: err instanceof Error ? err.message : String(err) }, true);
+        }
+      },
+    },
+    {
+      name: CLEARANCE_PACKAGES_TOOL,
+      description:
+        'Show the attorney 2 to 4 packages after a freedom-to-operate screen as a chooser: what to do about each third-party right (design around, license, challenge, watch, full opinion, leave a market out, wait, prior use), what stays open, the risks and your recommendation. PatBeam puts the warning that this is not an opinion on top. Call it after you read the claims and before you draft anything. Refuses a package that leaves a right out, a conclusion such as "infringes" or "free to operate", and a strong design-around of a right whose own claims were not read. Read-only: it contacts nobody.',
+      inputSchema: toSchema(offerClearancePackagesInput),
+      annotations: {
+        title: 'Offer Clearance Packages',
+        readOnlyHint: true,
+        destructiveHint: false,
+      },
+      async call(args) {
+        try {
+          const { root } = matterRootInput.parse(args ?? {});
+          return textResult(await offerPackages(resolveMatterRoot(root, env), CLEARANCE_PACKAGES_TOOL, args ?? {}));
         } catch (err) {
           return textResult({ error: err instanceof Error ? err.message : String(err) }, true);
         }

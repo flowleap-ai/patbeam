@@ -2,7 +2,7 @@
 name: fto-triage
 description: "Preliminary Freedom-to-Operate (FTO) clearance screen with mandatory non-opinion and 35 U.S.C. §284 willfulness/privilege warnings, recall-focused multi-office search, EP/US legal-status and expiry checks, and unread-claim gap tracking. Use when screening a product or technology for blocking third-party patents."
 metadata:
-  last_verified: "2026-12-21"
+  last_verified: "2026-12-25"
   freshness_window: "180d"
   jurisdictions: "EPO, USPTO, DE, PCT"
 ---
@@ -79,7 +79,7 @@ For every surviving candidate, retrieve its claims with `get_claims` (and `get_d
 
 *Done when:* Every independent claim of every live candidate is categorized as `Preliminary literal distinction identified [review]`, `Requires counsel review`, `Member text only — open gap`, or `Claims not readable here — open gap`.
 
-## Step 5: Deliverable Structure
+## Step 5: Report the Screen
 
 1. **Mandatory Non-Opinion & 35 U.S.C. §284 Privilege Warning Banner** (top of memo).
 2. **Scope, Coverage & Open Gaps:** product summary, target jurisdictions, offices searched, **Missing-Key Gaps**, **Unread-Claim Gaps**, and **National-Register / UPC / SPC / PTA Verification Items**.
@@ -89,7 +89,24 @@ For every surviving candidate, retrieve its claims with `get_claims` (and `get_d
 6. **Reproducible Query Log** (every query, provider, hit count, and dropped-candidate rationale).
 7. **Optional Interactive View:** offer `create_app` for a filterable FTO Risk Register View with clickable `patbeam://open` product-spec citations.
 
+## Step 6: Offer Packages (STOP BEFORE DRAFTING)
+
+Load `fto-triage/references/clearance-packages.md`. The attorney decides what happens with each right. Draft nothing before they choose.
+
+1. **Name the rights** that need a decision: every candidate marked `Requires counsel review`, every pending application that can still reach the product, and every open gap. A right whose claims were not read stays on the list.
+2. **Build 2–4 packages** that lead to different results. Each package says what happens with **every** right, where and when the client could go on, and what stays open.
+3. **Give a choice inside the package** where there is one: another design, another market, or another action for the most important rights. Quote the claim element or the product feature that the option rests on.
+4. **Use neutral words.** Say which claim element is present, missing or open. Never write "infringes", "does not infringe", "reads on" or "free to operate". The tool refuses these words.
+5. **Show them** with `offer_clearance_packages`. PatBeam displays a chooser with the warnings on top. Set `counsel_directed` to true only when the user said so. If the tool refuses the offer, correct what it names and call it again. If the tool is not available, write the same content in your reply, below the warning banner: a table (rights × packages), the choices, then the recommendation.
+6. **Stop.** Say in two or three sentences which package you recommend and why, and wait.
+
+> **Confirmation Gate**: Continue only after the attorney chooses. Their message names the package, the options, the extras, and their own instructions. Their instructions win over the package.
+
+**After the choice**, prepare exactly that package. Put the warning banner on top of every document that names a third-party right, and keep technical briefs for engineers free of any view on infringement. For an attack on a right, go on with `invalidity-analysis`. Create new files with `write_docx`, and change an existing `.docx` only with `propose_docx_changes`.
+
 ## What This Skill Does Not Do
+
+- **Never contacts** an owner, a court or an office, and files nothing.
 
 - **Never clears a product to launch** or advises that a product is "free to operate" / "non-infringing".
 - **Never omits** the "NOT AN FTO OPINION" and 35 U.S.C. §284 willfulness/privilege warning banner.
