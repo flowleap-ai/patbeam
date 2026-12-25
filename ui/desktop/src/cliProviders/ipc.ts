@@ -39,9 +39,8 @@ export function registerCliProviderIpcHandlers(): void {
       manager.probe(assertProviderId(providerId), options)
   );
 
-  ipcMain.handle(
-    'cli-providers:probe-all',
-    async (_event, options?: { checkUpdates?: boolean }) => manager.probeAll(options)
+  ipcMain.handle('cli-providers:probe-all', async (_event, options?: { checkUpdates?: boolean }) =>
+    manager.probeAll(options)
   );
 
   ipcMain.handle('cli-providers:install', async (_event, providerId: unknown) =>

@@ -105,7 +105,11 @@ describe('parseClaudeAuthStatusJson', () => {
 
 describe('buildCliEnvironment', () => {
   it('prepends ~/.local/bin on posix without duplicating existing PATH entries', () => {
-    const env = buildCliEnvironment({ PATH: '/usr/bin:/Users/me/.local/bin' }, 'darwin', '/Users/me');
+    const env = buildCliEnvironment(
+      { PATH: '/usr/bin:/Users/me/.local/bin' },
+      'darwin',
+      '/Users/me'
+    );
     const parts = (env.PATH ?? '').split(':');
     expect(parts[0]).toBe('/Users/me/.local/bin');
     expect(parts.filter((p) => p === '/Users/me/.local/bin')).toHaveLength(1);

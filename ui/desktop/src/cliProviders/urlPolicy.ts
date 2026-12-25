@@ -10,10 +10,7 @@ const SIGN_IN_HOST_PATTERNS: Record<ManagedCliProviderId, RegExp> = {
   'vibe-acp': /(?:^|\.)mistral\.ai$/i,
 };
 
-export function validateSignInUrl(
-  providerId: ManagedCliProviderId,
-  rawUrl: string
-): string | null {
+export function validateSignInUrl(providerId: ManagedCliProviderId, rawUrl: string): string | null {
   const trimmed = rawUrl.trim();
   if (!trimmed || trimmed.length > MAX_SIGN_IN_URL_LENGTH || /\s/.test(trimmed)) {
     return null;
@@ -38,7 +35,9 @@ export function extractSemver(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const match = SEMVER_PATTERN.exec(raw);
   if (!match) return null;
-  return match[4] ? `${match[1]}.${match[2]}.${match[3]}-${match[4]}` : `${match[1]}.${match[2]}.${match[3]}`;
+  return match[4]
+    ? `${match[1]}.${match[2]}.${match[3]}-${match[4]}`
+    : `${match[1]}.${match[2]}.${match[3]}`;
 }
 
 interface ParsedSemver {
@@ -150,10 +149,10 @@ export function parseClaudeAuthStatusJson(stdout: string): ParsedClaudeAuthStatu
   }
 }
 
-export function antigravityManifestTarget(
-  platform: NodeJS.Platform,
-  arch: string
-): string | null {
+export type ProcessEnvMap = Record<string, string | undefined>;
+export type HostPlatform = typeof process.platform;
+
+export function antigravityManifestTarget(platform: HostPlatform, arch: string): string | null {
   if (!['darwin', 'linux', 'win32'].includes(platform) || !['x64', 'arm64'].includes(arch)) {
     return null;
   }
@@ -192,9 +191,9 @@ export function parsePypiSimpleLatestVersion(payload: unknown): string | null {
 }
 
 export function buildCliSearchDirs(
-  platform: NodeJS.Platform,
+  platform: HostPlatform,
   homeDir: string,
-  env: NodeJS.ProcessEnv,
+  env: ProcessEnvMap,
   extraDirs: string[] = []
 ): string[] {
   const dirs: string[] = [...extraDirs];
@@ -219,11 +218,11 @@ export function buildCliSearchDirs(
 }
 
 export function buildCliEnvironment(
-  baseEnv: NodeJS.ProcessEnv,
-  platform: NodeJS.Platform,
+  baseEnv: ProcessEnvMap,
+  platform: HostPlatform,
   homeDir: string,
   extraDirs: string[] = []
-): NodeJS.ProcessEnv {
+): ProcessEnvMap {
   const delimiter = platform === 'win32' ? ';' : ':';
   const pathKey =
     platform === 'win32'

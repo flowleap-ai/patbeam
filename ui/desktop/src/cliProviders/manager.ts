@@ -14,7 +14,7 @@ import {
   safeRealpath,
   type ActiveLoginHandle,
 } from './drivers';
-import { isNewerVersion } from './urlPolicy';
+import { isNewerVersion, type ProcessEnvMap } from './urlPolicy';
 
 const UPDATE_CACHE_TTL_MS = 60 * 60 * 1000;
 const INSTALL_TIMEOUT_MS = 15 * 60 * 1000;
@@ -164,7 +164,7 @@ export class CliProviderManager {
 
   private async lookupLatestVersion(
     id: ManagedCliProviderId,
-    env: NodeJS.ProcessEnv,
+    env: ProcessEnvMap,
     force: boolean
   ): Promise<string | null> {
     const cached = this.latestCache.get(id);

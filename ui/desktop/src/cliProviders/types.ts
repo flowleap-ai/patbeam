@@ -11,21 +11,10 @@ export function isManagedCliProvider(id: string): id is ManagedCliProviderId {
 }
 
 export type CliInstallPhase =
-  | 'idle'
-  | 'downloading'
-  | 'verifying'
-  | 'succeeded'
-  | 'failed'
-  | 'cancelled';
+  'idle' | 'downloading' | 'verifying' | 'succeeded' | 'failed' | 'cancelled';
 
 export type CliAuthPhase =
-  | 'idle'
-  | 'starting'
-  | 'waiting'
-  | 'verifying'
-  | 'succeeded'
-  | 'failed'
-  | 'cancelled';
+  'idle' | 'starting' | 'waiting' | 'verifying' | 'succeeded' | 'failed' | 'cancelled';
 
 export type CliUpdatePhase = 'idle' | 'checking' | 'updating' | 'succeeded' | 'failed';
 
@@ -87,14 +76,8 @@ export interface CliProvidersElectronAPI {
   probeAll: (options?: { checkUpdates?: boolean }) => Promise<CliProviderSnapshot[]>;
   install: (providerId: ManagedCliProviderId) => Promise<CliProviderSnapshot>;
   cancelInstall: (providerId: ManagedCliProviderId) => Promise<CliProviderSnapshot>;
-  startLogin: (
-    providerId: ManagedCliProviderId,
-    methodId?: string
-  ) => Promise<CliProviderSnapshot>;
-  submitLoginCode: (
-    providerId: ManagedCliProviderId,
-    code: string
-  ) => Promise<CliProviderSnapshot>;
+  startLogin: (providerId: ManagedCliProviderId, methodId?: string) => Promise<CliProviderSnapshot>;
+  submitLoginCode: (providerId: ManagedCliProviderId, code: string) => Promise<CliProviderSnapshot>;
   cancelLogin: (providerId: ManagedCliProviderId) => Promise<CliProviderSnapshot>;
   logout: (providerId: ManagedCliProviderId) => Promise<CliProviderSnapshot>;
   checkUpdate: (

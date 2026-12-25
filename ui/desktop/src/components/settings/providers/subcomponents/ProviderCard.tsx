@@ -38,7 +38,12 @@ export const ProviderCard = function ProviderCard({
 
   useEffect(() => {
     const cliApi = window.electron?.cliProviders;
-    if (isOnboarding || !provider.is_configured || !isManagedCliProvider(provider.name) || !cliApi) {
+    if (
+      isOnboarding ||
+      !provider.is_configured ||
+      !isManagedCliProvider(provider.name) ||
+      !cliApi
+    ) {
       setUpdateVersion(null);
       return;
     }

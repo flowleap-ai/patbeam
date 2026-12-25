@@ -15,6 +15,8 @@ import {
   parseClaudeAuthStatusJson,
   parsePypiSimpleLatestVersion,
   validateSignInUrl,
+  type HostPlatform,
+  type ProcessEnvMap,
 } from './urlPolicy';
 
 const CLAUDE_RELEASES_BASE = 'https://downloads.claude.ai/claude-code-releases';
@@ -62,25 +64,25 @@ export interface CliProviderDriver {
   readonly docsUrl: string;
   readonly authMethods: CliAuthMethod[];
   readonly canLogout: boolean;
-  installCommandDisplay: (platform: NodeJS.Platform) => string;
-  installSpawnSpec: (platform: NodeJS.Platform, env: NodeJS.ProcessEnv) => SpawnSpec;
+  installCommandDisplay: (platform: HostPlatform) => string;
+  installSpawnSpec: (platform: HostPlatform, env: ProcessEnvMap) => SpawnSpec;
   detectInstallSource: (realBinaryPath: string | null) => CliInstallSource;
-  manualUpdateHint: (platform: NodeJS.Platform, source: CliInstallSource) => string | null;
+  manualUpdateHint: (platform: HostPlatform, source: CliInstallSource) => string | null;
   updateSpawnSpec: (
-    platform: NodeJS.Platform,
+    platform: HostPlatform,
     binaryPath: string,
     source: CliInstallSource,
-    env: NodeJS.ProcessEnv
+    env: ProcessEnvMap
   ) => SpawnSpec | null;
-  probeAuth: (binaryPath: string, env: NodeJS.ProcessEnv) => Promise<AuthProbeResult>;
+  probeAuth: (binaryPath: string, env: ProcessEnvMap) => Promise<AuthProbeResult>;
   startLogin: (
     binaryPath: string,
-    env: NodeJS.ProcessEnv,
+    env: ProcessEnvMap,
     methodId: string | undefined,
     callbacks: LoginCallbacks
   ) => Promise<ActiveLoginHandle>;
-  logout: (binaryPath: string, env: NodeJS.ProcessEnv) => Promise<void>;
-  fetchLatestVersion: (env: NodeJS.ProcessEnv) => Promise<string | null>;
+  logout: (binaryPath: string, env: ProcessEnvMap) => Promise<void>;
+  fetchLatestVersion: (env: ProcessEnvMap) => Promise<string | null>;
 }
 
 export function killProcessGroup(child: ChildProcess): void {
@@ -111,8 +113,8 @@ export function killProcessGroup(child: ChildProcess): void {
 
 export function resolveExecutableOnPath(
   binaryName: string,
-  env: NodeJS.ProcessEnv,
-  platform: NodeJS.Platform = process.platform,
+  env: ProcessEnvMap,
+  platform: HostPlatform = process.platform,
   extraDirs: string[] = []
 ): string | null {
   const delimiter = platform === 'win32' ? ';' : ':';
@@ -125,9 +127,7 @@ export function resolveExecutableOnPath(
     ...new Set([...buildCliSearchDirs(platform, os.homedir(), env, extraDirs), ...pathDirs]),
   ];
   const extensions =
-    platform === 'win32'
-      ? (env.PATHEXT ?? '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean)
-      : [''];
+    platform === 'win32' ? (env.PATHEXT ?? '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean) : [''];
 
   for (const dir of searchDirs) {
     for (const ext of extensions) {
@@ -163,7 +163,7 @@ export function runCommand(
   command: string,
   args: string[],
   options: {
-    env: NodeJS.ProcessEnv;
+    env: ProcessEnvMap;
     cwd?: string;
     timeoutMs: number;
     maxBytes?: number;
@@ -220,7 +220,7 @@ function createBrowserCaptureLogin(
   providerId: ManagedCliProviderId,
   binaryPath: string,
   args: string[],
-  env: NodeJS.ProcessEnv,
+  env: ProcessEnvMap,
   callbacks: LoginCallbacks
 ): Promise<ActiveLoginHandle> {
   return new Promise((resolve) => {
@@ -228,9 +228,9 @@ function createBrowserCaptureLogin(
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), `patbeam-${providerId}-login-`));
     const urlFile = path.join(tempDir, 'url');
     const partialFile = path.join(tempDir, 'url.partial');
-    const childEnv: NodeJS.ProcessEnv = { ...env };
+    const childEnv: ProcessEnvMap = { ...env };
     let watcher: fs.FSWatcher | null = null;
-    let pollTimer: NodeJS.Timeout | null = null;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
     let urlEmitted = false;
     let codeSubmitted = false;
 
@@ -380,7 +380,7 @@ function readClaudeUpdateChannel(): 'latest' | 'stable' {
   return 'latest';
 }
 
-function hasVibeEnvKey(env: NodeJS.ProcessEnv): boolean {
+function hasVibeEnvKey(env: ProcessEnvMap): boolean {
   if (typeof env.MISTRAL_API_KEY === 'string' && env.MISTRAL_API_KEY.trim().length > 0) {
     return true;
   }
@@ -394,7 +394,7 @@ function hasVibeEnvKey(env: NodeJS.ProcessEnv): boolean {
   }
 }
 
-function removeVibeEnvKey(env: NodeJS.ProcessEnv): boolean {
+function removeVibeEnvKey(env: ProcessEnvMap): boolean {
   const vibeHome = env.VIBE_HOME?.trim() || path.join(os.homedir(), '.vibe');
   const envFile = path.join(vibeHome, '.env');
   try {
@@ -418,7 +418,7 @@ interface JsonRpcResponse {
 
 function startVibeDelegatedLogin(
   vibeAcpBinary: string,
-  env: NodeJS.ProcessEnv,
+  env: ProcessEnvMap,
   callbacks: LoginCallbacks
 ): Promise<ActiveLoginHandle> {
   return new Promise((resolve) => {
@@ -515,7 +515,8 @@ function startVibeDelegatedLogin(
           (startResult._meta as Record<string, unknown> | undefined) ??
           (startResult.field_meta as Record<string, unknown> | undefined) ??
           {};
-        const delegated = (meta['browser-auth-delegated'] as Record<string, unknown> | undefined) ?? {};
+        const delegated =
+          (meta['browser-auth-delegated'] as Record<string, unknown> | undefined) ?? {};
         const signInUrl = typeof delegated.signInUrl === 'string' ? delegated.signInUrl : null;
         const attemptId = typeof delegated.attemptId === 'string' ? delegated.attemptId : null;
 
@@ -736,10 +737,10 @@ export const CLI_PROVIDER_DRIVERS: Record<ManagedCliProviderId, CliProviderDrive
       }
       const label =
         result.exitCode === 0
-          ? result.stdout
+          ? (result.stdout
               .split(/\r?\n/)
               .map((l) => l.trim())
-              .find((l) => l.includes('@')) ?? null
+              .find((l) => l.includes('@')) ?? null)
           : null;
       return {
         status: result.exitCode === 0 ? 'authenticated' : 'unauthenticated',
@@ -859,7 +860,7 @@ export const CLI_PROVIDER_DRIVERS: Record<ManagedCliProviderId, CliProviderDrive
 
 export async function probeBinaryVersion(
   binaryPath: string,
-  env: NodeJS.ProcessEnv
+  env: ProcessEnvMap
 ): Promise<string | null> {
   const result = await runCommand(binaryPath, ['--version'], {
     env,
@@ -869,6 +870,6 @@ export async function probeBinaryVersion(
   return extractSemver(`${result.stdout}\n${result.stderr}`);
 }
 
-export function getCliProcessEnvironment(extraDirs: string[] = []): NodeJS.ProcessEnv {
+export function getCliProcessEnvironment(extraDirs: string[] = []): ProcessEnvMap {
   return buildCliEnvironment(process.env, process.platform, os.homedir(), extraDirs);
 }
