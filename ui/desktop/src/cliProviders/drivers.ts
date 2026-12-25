@@ -416,6 +416,84 @@ interface JsonRpcResponse {
   error?: { message?: string };
 }
 
+function runVibeAcpExtMethod(
+  vibeAcpBinary: string,
+  env: ProcessEnvMap,
+  method: string,
+  params: Record<string, unknown> = {},
+  timeoutMs = STATUS_TIMEOUT_MS
+): Promise<Record<string, unknown> | null> {
+  return new Promise((resolve) => {
+    const isUnix = process.platform !== 'win32';
+    const child = spawn(vibeAcpBinary, [], {
+      env,
+      cwd: os.homedir(),
+      stdio: ['pipe', 'pipe', 'pipe'],
+      detached: isUnix,
+    });
+
+    let settled = false;
+    const pending = new Map<number, (msg: JsonRpcResponse) => void>();
+    const rl = readline.createInterface({ input: child.stdout! });
+
+    const finish = (result: Record<string, unknown> | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      rl.close();
+      killProcessGroup(child);
+      resolve(result);
+    };
+
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    timer.unref();
+
+    rl.on('line', (line) => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('{')) return;
+      try {
+        const msg = JSON.parse(trimmed) as JsonRpcResponse;
+        if (typeof msg.id === 'number' && pending.has(msg.id)) {
+          const handler = pending.get(msg.id)!;
+          pending.delete(msg.id);
+          handler(msg);
+        }
+      } catch {
+        // ignore non-JSON lines
+      }
+    });
+
+    child.on('error', () => finish(null));
+    child.on('close', () => finish(null));
+
+    const send = (id: number, reqMethod: string, reqParams: Record<string, unknown>) =>
+      new Promise<JsonRpcResponse>((res) => {
+        pending.set(id, res);
+        child.stdin?.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id, method: reqMethod, params: reqParams })}\n`
+        );
+      });
+
+    void (async () => {
+      const initResp = await send(1, 'initialize', {
+        protocolVersion: 1,
+        clientCapabilities: {},
+        clientInfo: { name: 'patbeam', version: '1.0.0' },
+      });
+      if (initResp.error) {
+        finish(null);
+        return;
+      }
+      const resp = await send(2, method, params);
+      if (resp.error) {
+        finish(null);
+        return;
+      }
+      finish(resp.result ?? {});
+    })();
+  });
+}
+
 function startVibeDelegatedLogin(
   vibeAcpBinary: string,
   env: ProcessEnvMap,
@@ -829,6 +907,20 @@ export const CLI_PROVIDER_DRIVERS: Record<ManagedCliProviderId, CliProviderDrive
       return null;
     },
     probeAuth: async (_binaryPath, env) => {
+      const adapterPath = resolveExecutableOnPath('vibe-acp', env);
+      if (adapterPath) {
+        const statusResult = await runVibeAcpExtMethod(adapterPath, env, '_auth/status');
+        if (statusResult && typeof statusResult.authenticated === 'boolean') {
+          const domain =
+            typeof statusResult.customDomain === 'string' && statusResult.customDomain.trim()
+              ? statusResult.customDomain.trim()
+              : null;
+          return {
+            status: statusResult.authenticated ? 'authenticated' : 'unauthenticated',
+            accountLabel: statusResult.authenticated ? domain : null,
+          };
+        }
+      }
       if (hasVibeEnvKey(env)) {
         return { status: 'authenticated', accountLabel: null };
       }
@@ -842,7 +934,13 @@ export const CLI_PROVIDER_DRIVERS: Record<ManagedCliProviderId, CliProviderDrive
       return startVibeDelegatedLogin(adapterPath, env, callbacks);
     },
     logout: async (_binaryPath, env) => {
-      removeVibeEnvKey(env);
+      const adapterPath = resolveExecutableOnPath('vibe-acp', env);
+      const signedOut = adapterPath
+        ? (await runVibeAcpExtMethod(adapterPath, env, '_auth/signOut')) !== null
+        : false;
+      if (!signedOut) {
+        removeVibeEnvKey(env);
+      }
     },
     fetchLatestVersion: async () => {
       const text = await fetchTextWithTimeout(VIBE_PYPI_SIMPLE_URL, {
