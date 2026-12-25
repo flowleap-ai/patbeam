@@ -433,12 +433,17 @@ export const PATENT_STARTER_PLAYBOOKS: readonly PatentStarterPlaybook[] = Object
     category: 'prosecution',
     badge: 'Opposition · IPR · Nullity',
     skills: ['invalidity-analysis', 'claim-chart'],
-    deliverables: ['Claim construction & attack memo', 'Dependent-claim Fallback Ladder', 'Interactive invalidity View'],
+    deliverables: [
+      'Claim charts and Fallback Ladder',
+      '2–4 attack packages to choose from',
+      'Opposition, petition or memo draft',
+      'Optional interactive chart View',
+    ],
     recipe: {
       version: '1.0.0',
       title: 'Invalidity / Opposition Attack',
       description:
-        'Decompose target patent claims, apply EPC G 1/24 or US claim construction, pull the examiner baseline, search targeted prior art, and stress-test independent and dependent Fallback Ladder claims.',
+        'Search and chart the prior art against every claim and every likely fallback of the owner, then choose an attack: the route, the lead document and the grounds.',
       author: {
         contact: 'PatBeam',
         metadata: 'Built-in starter patent playbook',
@@ -447,14 +452,16 @@ export const PATENT_STARTER_PLAYBOOKS: readonly PatentStarterPlaybook[] = Object
         'Load `load_skill("invalidity-analysis")` and `load_skill("claim-chart")` before starting, and follow the active `patent_doctrine.md` and `firm_style.md` guidance.',
         'Confirm the `[1p][1a][1b]` claim parse and forum-specific claim construction (EPC G 1/24 vs. US Phillips/BRI), retrieve the examiner baseline, and verify every local PDF quote with `find_passage` (`patbeam://open`) while preserving publication kind codes.',
         'Chart independent-claim attacks (Art. 54/56 or §§102/103 plus non-prior-art grounds such as Art. 123(2)/83/84 or §112) and build complete dependent-claim Fallback Ladder coverage without skipping dependent claims.',
-        'Offer a matter-scoped interactive Invalidity Claim Chart & Fallback Ladder View via `create_app` with clickable `patbeam://open` links; use `write_docx` for a new memo or `propose_docx_changes` if revising an existing `.docx` (never overwrite).',
+        'State until when each route is open and the status of the patent with its source. The attorney must confirm both. Never use an Art. 54(3) document for inventive step in Europe.',
+        'Before you draft anything, show the attorney 2 to 4 complete packages with `offer_attack_packages`. Each package names its route and its attacks in order, and says how it hits every independent claim and every likely fallback of the owner. Give a choice of the lead document with verbatim passages. Recommend one, then stop and wait for the choice.',
+        'After the attorney chooses, prepare exactly that package with the chosen options and extras. Use `write_docx` for a new document or `propose_docx_changes` for an existing `.docx` (never overwrite). Offer the interactive Invalidity Claim Chart & Fallback Ladder View via `create_app` as an extra. File nothing.',
       ].join('\n\n'),
       prompt:
-        'Build a forum-aware invalidity and opposition attack analysis against {{ target_patent }}. Confirm the `[1p][1a][1b]` claim decomposition and claim construction, pull the examiner baseline, map independent and dependent Fallback Ladder attacks, and prepare for an interactive invalidity chart View.',
+        'Find the best way to attack {{ target_patent }}, by this route: {{ route }}. What matters most to the client: {{ priority }}. Confirm the claim parse and the dates, pull the examiner baseline, search, and chart every independent claim and every likely fallback. Then show me complete attack packages to choose from. Draft nothing before I choose.',
       activities: [
-        'Decompose claims & pull examiner baseline',
-        'Map Art. 54/56 or §§102/103 + Fallback Ladder',
-        'Build Invalidity Claim Chart View',
+        'Pull the examiner baseline and chart claim 1',
+        'Show me attack packages to choose from',
+        'Find art for the fallbacks of the owner',
       ],
       parameters: [
         {
@@ -463,6 +470,35 @@ export const PATENT_STARTER_PLAYBOOKS: readonly PatentStarterPlaybook[] = Object
           requirement: 'optional',
           default: 'the target patent PDF or publication number in this matter',
           description: 'Target patent PDF filename or publication number (with kind code if known)',
+        },
+        {
+          key: 'route',
+          input_type: 'select',
+          requirement: 'optional',
+          default: 'Not decided, compare the open routes',
+          options: [
+            'Not decided, compare the open routes',
+            'EPO opposition',
+            'DPMA opposition',
+            'Unified Patent Court or national nullity',
+            'USPTO review (IPR or PGR)',
+            'Defence in a court case',
+          ],
+          description: 'Where the patent is attacked',
+        },
+        {
+          key: 'priority',
+          input_type: 'select',
+          requirement: 'optional',
+          default: 'Not decided, recommend a balance',
+          options: [
+            'Not decided, recommend a balance',
+            'Free a specific product (I will name it)',
+            'Revoke the whole patent',
+            'Low cost',
+            'Stay unseen by the owner',
+          ],
+          description: 'What matters most to the client. The recommendation follows it.',
         },
       ],
     },

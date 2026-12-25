@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  ATTACK_PACKAGES_TOOL,
   DEFENCE_PACKAGES_TOOL,
   FILING_PLANS_TOOL,
   GRANT_PACKAGES_TOOL,
@@ -260,6 +261,11 @@ describe('PATENT_STARTER_PLAYBOOKS catalog integrity', () => {
     expect(defence.instructions).toContain(DEFENCE_PACKAGES_TOOL);
     expect(defence.instructions).toContain('File nothing');
     expect(defence.prompt).toContain('Draft nothing before I choose');
+
+    const attack = byId.get('invalidity-opposition-attack')!.recipe;
+    expect(attack.instructions).toContain(ATTACK_PACKAGES_TOOL);
+    expect(attack.instructions).toContain('File nothing');
+    expect(attack.prompt).toContain('Draft nothing before I choose');
 
     // IDF triage playbook must prioritize bar-date / public-disclosure emergency checks.
     const idf = byId.get('idf-triage-first-claims');

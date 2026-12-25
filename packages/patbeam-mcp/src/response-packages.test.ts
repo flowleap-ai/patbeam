@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EXAMPLE_FILING_OFFER } from '../../patbeam-craft/src/disclosure/fixture.js';
 import { EXAMPLE_GRANT_OFFER } from '../../patbeam-craft/src/grant/fixture.js';
+import { EXAMPLE_ATTACK_OFFER } from '../../patbeam-craft/src/invalidity/fixture.js';
 import { EXAMPLE_DEFENCE_OFFER } from '../../patbeam-craft/src/opposition/fixture.js';
 import { EXAMPLE_OFFER } from '../../patbeam-craft/src/response/fixture.js';
 import { findPassageInPdf } from './pdf-passages.js';
@@ -130,5 +131,19 @@ describe('offer_defence_packages', () => {
     expect(result.options_without_basis).toEqual([
       'Package B, option “The pressure range of the description”',
     ]);
+  });
+});
+
+describe('offer_attack_packages', () => {
+  it('accepts the packages, and refuses a linked passage that the document does not have', async () => {
+    expect(await call(EXAMPLE_ATTACK_OFFER, 'offer_attack_packages')).toMatchObject({
+      isError: false,
+      recommended: 'B',
+    });
+    const offer = structuredClone(EXAMPLE_ATTACK_OFFER);
+    offer.packages[1].choices![0].options[0].basis![0].link = link;
+    const refused = await call(offer, 'offer_attack_packages');
+    expect(refused.isError).toBe(true);
+    expect(refused.error).toContain('Package B, option “D1, the valve with a coated sealing face”');
   });
 });

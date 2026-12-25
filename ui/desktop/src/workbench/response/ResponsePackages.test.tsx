@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { EXAMPLE_FILING_OFFER } from '../../../../../packages/patbeam-craft/src/disclosure/fixture';
 import { EXAMPLE_GRANT_OFFER } from '../../../../../packages/patbeam-craft/src/grant/fixture';
+import { EXAMPLE_ATTACK_OFFER } from '../../../../../packages/patbeam-craft/src/invalidity/fixture';
 import { EXAMPLE_DEFENCE_OFFER } from '../../../../../packages/patbeam-craft/src/opposition/fixture';
 import { EXAMPLE_OFFER } from '../../../../../packages/patbeam-craft/src/response/fixture';
 import { PATBEAM_VIEW_OPEN_LINK_EVENT } from '../views/patbeamLinkRouter';
@@ -162,5 +163,17 @@ describe('ToolCallResponsePackages', () => {
     expect(requests).toHaveLength(3);
     expect(screen.getByText(/^Parallel court cases: none named/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Prepare package B' })).toBeEnabled();
+  });
+
+  it('shows for an attack the route, the attacks in order and the passage of the lead document', () => {
+    renderOffer({
+      toolName: 'patbeam-mcp__offer_attack_packages',
+      toolArguments: EXAMPLE_ATTACK_OFFER,
+    });
+    expect(screen.getByText(/^Time limit: EPO opposition to 14 April 2027/)).toBeVisible();
+    expect(screen.getAllByText(/Route: EPO opposition\.$/)).toHaveLength(2);
+    expect(screen.getByText('Inventive step: Claims 1 to 5, over D1 with D3')).toBeVisible();
+    expect(screen.getByText(/^Passage: “die Dichtfläche/)).toBeVisible();
+    expect(screen.getByText('Not read in full: D3 (read in part)')).toBeVisible();
   });
 });

@@ -17,6 +17,8 @@ import {
 import {
   FILING_PLANS_TOOL,
   FilingOfferSchema,
+  ATTACK_PACKAGES_TOOL,
+  AttackOfferSchema,
   DEFENCE_PACKAGES_TOOL,
   DefenceOfferSchema,
   GRANT_PACKAGES_TOOL,
@@ -391,6 +393,7 @@ const offerResponsePackagesInput = ResponseOfferSchema.safeExtend(offerRoot);
 const offerFilingPlansInput = FilingOfferSchema.safeExtend(offerRoot);
 const offerGrantPackagesInput = GrantOfferSchema.safeExtend(offerRoot);
 const offerDefencePackagesInput = DefenceOfferSchema.safeExtend(offerRoot);
+const offerAttackPackagesInput = AttackOfferSchema.safeExtend(offerRoot);
 
 const matterRootInput = z.object({ root: z.string().min(1).optional().catch(undefined) });
 
@@ -843,6 +846,25 @@ export function createCraftMcpTools(env: Env = process.env): McpToolEntry[] {
         try {
           const { root } = matterRootInput.parse(args ?? {});
           return textResult(await offerPackages(resolveMatterRoot(root, env), DEFENCE_PACKAGES_TOOL, args ?? {}));
+        } catch (err) {
+          return textResult({ error: err instanceof Error ? err.message : String(err) }, true);
+        }
+      },
+    },
+    {
+      name: ATTACK_PACKAGES_TOOL,
+      description:
+        'Show the attorney 2 to 4 packages to attack a patent (EPO or DPMA opposition, UPC, German nullity, US review or court) as a chooser: the route, the attacks in order with their documents, how each package hits every claim and every likely fallback of the owner, the risks and your recommendation. Call it after you charted the claims and before you draft anything. Refuses a package that leaves a target out, a ground that the route does not have, a novelty attack with more than one document, and in Europe a later published application for inventive step. Read-only: it files nothing.',
+      inputSchema: toSchema(offerAttackPackagesInput),
+      annotations: {
+        title: 'Offer Attack Packages',
+        readOnlyHint: true,
+        destructiveHint: false,
+      },
+      async call(args) {
+        try {
+          const { root } = matterRootInput.parse(args ?? {});
+          return textResult(await offerPackages(resolveMatterRoot(root, env), ATTACK_PACKAGES_TOOL, args ?? {}));
         } catch (err) {
           return textResult({ error: err instanceof Error ? err.message : String(err) }, true);
         }
