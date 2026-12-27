@@ -3,6 +3,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { defineMessages, useIntl } from '../i18n';
 import { useLocation, useNavigate } from 'react-router';
 import { SearchView } from './conversation/SearchView';
+import { ConversationTurnRail } from './conversation/ConversationTurnRail';
+import { extractConversationTurns } from './conversation/conversationTurns';
 import LoadingGoose from './LoadingGoose';
 import MessageList from './MessageList';
 import { MainPanelLayout } from './Layout/MainPanelLayout';
@@ -126,6 +128,7 @@ export default function BaseChat({
   const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceDocumentSummary[]>([]);
   const [isDocumentSheetOpen, setIsDocumentSheetOpen] = useState(false);
   const [activeDocumentPath, setActiveDocumentPath] = useState<string | null>(null);
+  const [revealHiddenMessages, setRevealHiddenMessages] = useState(false);
 
   useEffect(() => {
     const handleMouseUp = () => {
@@ -485,6 +488,12 @@ export default function BaseChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.name, setChat]);
 
+  useEffect(() => {
+    setRevealHiddenMessages(false);
+  }, [sessionId]);
+
+  const hasTurnRail = useMemo(() => extractConversationTurns(messages).length >= 2, [messages]);
+
   const recipePrompt = messages.length === 0 ? (recipe?.prompt ?? '') : '';
 
   const initialPrompt =
@@ -573,6 +582,16 @@ export default function BaseChat({
 
               <SessionActionsHeader session={session} onSessionChange={updateSession} />
 
+              <ConversationTurnRail
+                messages={messages}
+                sessionId={sessionId}
+                scrollRef={scrollRef}
+                conversationRef={conversationRef}
+                onRevealHiddenMessages={() => setRevealHiddenMessages(true)}
+                revealedHiddenMessages={revealHiddenMessages}
+                className="inset-y-14 left-3"
+              />
+
               <ScrollArea
                 ref={scrollRef}
                 className={`flex-1 min-h-0 relative ${contentClassName}`}
@@ -600,7 +619,10 @@ export default function BaseChat({
 
                 {messages.length > 0 || recipe ? (
                   <>
-                    <SearchView key={sessionId} className="mx-auto w-full max-w-3xl">
+                    <SearchView
+                      key={sessionId}
+                      className={cn('mx-auto w-full max-w-3xl', hasTurnRail && 'px-4')}
+                    >
                       <div ref={conversationRef}>
                         <MessageList
                           messages={messages}
@@ -615,6 +637,7 @@ export default function BaseChat({
                           workspaceFiles={workspaceFiles}
                           workingDir={activeWorkingDir}
                           onOpenDocument={handleOpenDocument}
+                          forceShowAllMessages={revealHiddenMessages}
                         />
                       </div>
                     </SearchView>
