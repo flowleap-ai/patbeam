@@ -18,6 +18,8 @@ import {
 } from '../views/agentViewExtractor';
 import { useAiProvider } from '../../components/onboarding/AiProviderContext';
 import MessageList from '../../components/MessageList';
+import { ConversationTurnRail } from '../../components/conversation/ConversationTurnRail';
+import { extractConversationTurns } from '../../components/conversation/conversationTurns';
 import ChatInput, { type ChatInputAttachment } from '../../components/ChatInput';
 import { ChatInputCard } from '../../components/ChatInputCard';
 import LoadingGoose from '../../components/LoadingGoose';
@@ -77,6 +79,7 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
   const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceDocumentSummary[]>([]);
   const [pendingQuote, setPendingQuote] = useState<string | null>(null);
   const [quoteButtonPos, setQuoteButtonPos] = useState<{ x: number; y: number } | null>(null);
+  const [revealHiddenMessages, setRevealHiddenMessages] = useState(false);
   const [liveVoiceAvailability, setLiveVoiceAvailability] =
     useState<LiveVoiceAvailabilityResponse_unstable | null>(null);
 
@@ -306,6 +309,7 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
   useEffect(() => {
     openedViewToolIdsRef.current = new Set();
     historyBaselineRecordedRef.current = false;
+    setRevealHiddenMessages(false);
   }, [sessionId]);
 
   useEffect(() => {
@@ -340,6 +344,8 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
     }
   }, [messages, sessionId, sessionLoaded, chatState, isActive, onOpenView]);
 
+  const hasTurnRail = useMemo(() => extractConversationTurns(messages).length >= 2, [messages]);
+
   if (sessionLoadError && aiProvider.missing) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-6">
@@ -373,13 +379,18 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
     noAutoSubmit && messages.length === 0 && initialMessage?.msg ? initialMessage.msg : '';
 
   return (
-    <div
-      className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-col',
-        isCentered && 'mx-auto w-full max-w-[760px]'
-      )}
-    >
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <ConversationTurnRail
+          messages={messages}
+          sessionId={sessionId}
+          scrollRef={scrollRef}
+          conversationRef={conversationRef}
+          onRevealHiddenMessages={() => setRevealHiddenMessages(true)}
+          revealedHiddenMessages={revealHiddenMessages}
+          className={isCentered ? 'left-3' : 'left-1.5'}
+        />
+
         <ScrollArea
           ref={scrollRef}
           className="relative min-h-0 flex-1 pb-6 pt-3"
@@ -391,7 +402,15 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
           paddingY={0}
         >
           {messages.length > 0 ? (
-            <div ref={conversationRef} className="min-w-0">
+            <div
+              ref={conversationRef}
+              className={cn(
+                'min-w-0',
+                isCentered
+                  ? cn('mx-auto w-full max-w-[760px]', hasTurnRail && 'px-4')
+                  : hasTurnRail && 'pl-4'
+              )}
+            >
               <ResponseChatContext.Provider value={responseChat}>
                 <MessageList
                   messages={messages}
@@ -408,12 +427,18 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
                   onOpenDocument={onOpenDocument}
                   onOpenSourceChip={onOpenSourceChip}
                   onOpenView={onOpenView ? handleOpenViewFromChat : undefined}
+                  forceShowAllMessages={revealHiddenMessages}
                 />
               </ResponseChatContext.Provider>
               <div className="block h-6" />
             </div>
           ) : (
-            <div className="flex h-full min-h-[120px] items-center justify-center px-4 text-center text-xs text-text-tertiary">
+            <div
+              className={cn(
+                'flex h-full min-h-[120px] items-center justify-center px-4 text-center text-xs text-text-tertiary',
+                isCentered && 'mx-auto w-full max-w-[760px]'
+              )}
+            >
               {chatState === ChatState.LoadingConversation
                 ? 'Loading chat…'
                 : 'Ask the agent anything about this matter.'}
@@ -454,7 +479,12 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
         </button>
       )}
 
-      <ChatInputCard className="relative z-30 mx-3 mb-3">
+      <ChatInputCard
+        className={cn(
+          'relative z-30 mb-3',
+          isCentered ? 'mx-auto w-[calc(100%-1.5rem)] max-w-[736px]' : 'mx-3'
+        )}
+      >
         <ChatInput
           inputRef={chatInputRef}
           sessionId={sessionId}

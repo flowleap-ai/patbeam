@@ -31,6 +31,7 @@ import {
   isModelChange,
   type MessageRowContext,
 } from './messageRowContext';
+import { buildTurnIdByMessageIndex, getMessageAnchorId } from './conversation/conversationTurns';
 
 const i18n = defineMessages({
   modelChanged: {
@@ -97,6 +98,7 @@ interface MessageRowProps {
   onOpenDocument?: (filePath: string) => void;
   onOpenSourceChip?: (chip: SourceChip, options: { beside: boolean }) => void;
   onOpenView?: (view: AgentViewDescriptor) => void;
+  turnId?: string;
 }
 
 function MessageRowComponent({
@@ -116,6 +118,7 @@ function MessageRowComponent({
   onOpenDocument,
   onOpenSourceChip,
   onOpenView,
+  turnId,
 }: MessageRowProps) {
   const notification = getSystemNotification(message);
 
@@ -150,6 +153,7 @@ function MessageRowComponent({
       <div
         className={`relative ${index === 0 ? 'mt-0' : 'mt-4'} ${isUser ? 'user' : 'assistant'} ${rowContext.isInToolCallChain ? 'in-chain' : ''}`}
         data-testid="message-container"
+        data-turn-id={turnId}
       >
         {isUser ? (
           <UserMessage message={message} onMessageUpdate={onMessageUpdate} />
@@ -201,6 +205,7 @@ interface MessageListProps {
   onOpenDocument?: (filePath: string) => void;
   onOpenSourceChip?: (chip: SourceChip, options: { beside: boolean }) => void;
   onOpenView?: (view: AgentViewDescriptor) => void;
+  forceShowAllMessages?: boolean;
 }
 
 export default function MessageList({
@@ -218,10 +223,12 @@ export default function MessageList({
   onOpenDocument,
   onOpenSourceChip,
   onOpenView,
+  forceShowAllMessages = false,
 }: MessageListProps) {
   const intl = useIntl();
   const { showThinking } = useWorkLogSettings();
   const [showAllMessages, setShowAllMessages] = useState(false);
+  const effectiveShowAllMessages = showAllMessages || forceShowAllMessages;
   const visibleMessages = useMemo(
     () =>
       messages.flatMap((message, index) =>
@@ -229,7 +236,7 @@ export default function MessageList({
       ),
     [messages]
   );
-  const hiddenMessageCount = showAllMessages
+  const hiddenMessageCount = effectiveShowAllMessages
     ? 0
     : Math.max(0, visibleMessages.length - MESSAGE_DISPLAY_LIMIT);
   const hasHiddenMessages = hiddenMessageCount > 0;
@@ -269,6 +276,7 @@ export default function MessageList({
   }, [hasHiddenMessages]);
 
   const rowContexts = useMemo(() => deriveMessageRowContexts(messages), [messages]);
+  const turnIdByMessageIndex = useMemo(() => buildTurnIdByMessageIndex(messages), [messages]);
   const hasSystemNotification = useCallback(
     (message: Message) => getSystemNotification(message) !== undefined,
     []
@@ -343,11 +351,14 @@ export default function MessageList({
     }
 
     if (segment.kind === 'work-group') {
+      const firstEntry = displayedMessages[segment.firstDisplayedIndex];
+      const workGroupTurnId = firstEntry ? turnIdByMessageIndex.get(firstEntry.index) : undefined;
       messageRows.push(
         <div
           key={segment.key}
           className={`relative ${segmentIndex === 0 ? 'mt-0' : 'mt-2'} assistant in-chain`}
           data-testid="message-container"
+          data-turn-id={workGroupTurnId}
         >
           <div className="goose-message flex w-[90%] justify-start min-w-0">
             <WorkGroup
@@ -366,7 +377,7 @@ export default function MessageList({
 
     const { message, index } = segment.entry;
     const isUser = isUserMessage(message);
-    const messageIdentifier = message.id ?? `msg-${index}-${message.created}`;
+    const messageIdentifier = getMessageAnchorId(message, index);
     const messageKey = getSystemNotification(message)
       ? `notification-${messageIdentifier}`
       : messageIdentifier;
@@ -408,6 +419,7 @@ export default function MessageList({
         onOpenDocument={onOpenDocument}
         onOpenSourceChip={onOpenSourceChip}
         onOpenView={onOpenView}
+        turnId={turnIdByMessageIndex.get(index)}
       />
     );
   });
