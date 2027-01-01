@@ -131,7 +131,9 @@ function Matter({
 }
 
 const rows = () =>
-  within(screen.getByRole('complementary', { name: 'Basis' })).getAllByRole('listitem');
+  within(screen.getByRole('complementary', { name: 'Basis' }))
+    .getAllByRole('listitem')
+    .filter((item) => !item.closest('[aria-label="Changes that are not tracked"]'));
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 /** The rows are on screen before the button of the suggestions. */
 const pressAsk = async (name: string | RegExp = 'Suggest passages') =>

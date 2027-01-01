@@ -14,6 +14,7 @@ import {
   newestChoices,
   renumberingNote,
   uncomparedTexts,
+  untrackedNote,
   type BasisCheckRefusal,
   type BasisItem,
   type BasisPlace,
@@ -152,8 +153,12 @@ export async function checkBasisInMatter({ root, file }: { root: string; file: s
     { markedSha256: marked.sha256, ...source },
     newestChoices(choices.flatMap((choice) => (choice?.document === claims.relativePath ? [choice] : [])))
   );
-  if (!result.ok) throw new BasisReadError(result.reason, REFUSALS[result.reason]);
+  if (!result.ok) {
+    const note = result.untracked && untrackedNote(result.untracked);
+    throw new BasisReadError(result.reason, [REFUSALS[result.reason], ...(note ? [note] : [])].join(' '));
+  }
 
+  const untracked = untrackedNote(result.untracked);
   const linkOf = ({ parts: [part] }: BasisPlace) =>
     part.sheet === undefined
       ? undefined
@@ -163,6 +168,8 @@ export async function checkBasisInMatter({ root, file }: { root: string; file: s
     application_as_filed: marked.document,
     rows: result.items.map((item) => rowFor(item, linkOf)),
     ...(result.uncompared.length > 0 ? { not_compared: uncomparedTexts(result.uncompared) } : {}),
+    ...(untracked ? { untracked_changes_note: untracked } : {}),
+    ...(result.untracked.status === 'checked' && result.untracked.claims.length > 0 ? { untracked_changes: result.untracked.claims } : {}),
     ...(result.lostChoices.length > 0
       ? {
           unused_choices: result.lostChoices.map(({ passages, reason }) => ({ quotes: passages.map(({ quote }) => quote), reason })),

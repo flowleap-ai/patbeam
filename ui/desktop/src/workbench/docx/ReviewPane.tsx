@@ -446,6 +446,7 @@ export const ReviewPane = memo(function ReviewPane({
 
   const basis = useContext(BasisContext);
   const [basisOn, setBasisOn] = useState(false);
+  const [comparesVersion, setComparesVersion] = useState(false);
   const hasNoChanges = redline?.model.changes.length === 0;
   const canCheckBasis = Boolean(
     basis &&
@@ -459,10 +460,11 @@ export const ReviewPane = memo(function ReviewPane({
     basis,
     documentPath,
     redline?.model ?? null,
-    showsBasis && hasNoChanges
+    showsBasis && (hasNoChanges || comparesVersion)
   );
   const comparedModel = comparison?.status === 'done' ? comparison.redline.model : null;
-  const basisModel = comparison ? comparedModel : (redline?.model ?? null);
+  // Tracked changes stay on screen until the comparison is there.
+  const basisModel = comparedModel ?? (hasNoChanges ? null : (redline?.model ?? null));
 
   const model = comparedModel ?? redline?.model;
   const view = useMemo(() => (model ? buildReviewView(model) : null), [model]);
@@ -801,6 +803,12 @@ export const ReviewPane = memo(function ReviewPane({
               state={check.state}
               ocr={check.ocr}
               comparison={comparison}
+              {...(basis.history && !comparison
+                ? { onCompare: () => setComparesVersion(true) }
+                : {})}
+              {...(comparison && !hasNoChanges
+                ? { onStopComparing: () => setComparesVersion(false) }
+                : {})}
               readWithOcr={check.readWithOcr}
               currentIndex={basisIndex}
               onSelect={selectFromList}

@@ -1,5 +1,6 @@
 import { extractReferenceNumerals } from '../citations/parseCitations.js';
 import { buildRedlineModel, type RedlineBlock } from '../ooxml/review.js';
+import { claimStartReader } from './renumbering.js';
 import { BARRIER, joinedSpellings, tokenize, type BasisLanguage, type Token } from './tokens.js';
 
 /** One page of the PDF as filed. `text` has a line feed at each line end, as `patbeam-mcp` builds it. */
@@ -72,6 +73,8 @@ interface IndexedPage {
   furniture: Set<number>;
   /** Offsets of the line numbers in the margin. */
   margin: Set<number>;
+  /** Two line numbers only. They are in the margin when other pages have line numbers too. */
+  possibleMargin?: number[];
   /** The printed line number by line index, where two margin numbers prove it. */
   lineNumbers: Map<number, number>;
 }
@@ -89,6 +92,8 @@ export interface SourceIndex {
   /** The first page with claims from after the filing, when the file has them. They are not in the index. */
   laterClaimsSheet?: number;
   hasOcr: boolean;
+  /** The claims as filed, with no page numbers and running titles. Absent when no heading shows where they start. */
+  filedClaims?: { claims: string[]; fromOcr: boolean; hasUnreadPage: boolean };
   /** The text of each page, or of each paragraph of a Word file, without the claims from after the filing. */
   filedPages: { sheet?: number; text: string }[];
   find(phrase: readonly Token[], limit?: number): Match[];
@@ -117,6 +122,10 @@ const LATER_CLAIMS_RE =
 const FIELD_CODE_RE = /^[ \t]*\(\d{2}\)/gm;
 const ABSTRACT_CODE_RE = /^[ \t]*\(57\)/m;
 const MIN_FIELD_CODES = 4;
+const CLAIMS_HEADING_RE = /^\s*(?:(?:what|that which) is claimed(?: is)?|we claim|i claim|claims?|(?:patent)?ansprüche|(?:patent)?anspruch|revendications?)\s*[.:]?\s*$/i;
+const FIRST_CLAIM_RE = /^\s*(?:(?:claim|anspruch|revendication)\s+)?1\s*[.):]/i;
+/** Between two columns, the text of a PDF can have the page numbers, the publication number and the line numbers. */
+const COLUMN_FURNITURE_RE = /^\s*(?:\d{1,3}(?:\s+\d{1,3})?|(?:\d{1,3}\s*){0,2}(?:EP|WO)[\s\d/]+[AB]\d\s*(?:\d{1,3}\s*){0,2})\s*$/;
 const PARAGRAPH_AT_LINE_START_RE = /^\s*\[(\d{3,5})\]/;
 
 /** After a number, these words show that the number is complete, and is not "20 to 40" or "20 kg". */
@@ -195,7 +204,10 @@ function findMarginNumbers(page: IndexedPage): void {
     if (Number(match[2]) !== (found.length + 1) * 5) return;
     found.push({ index, value: Number(match[2]), offset: line.start + match[1].length, isAlone: line.text.trim() === match[2] });
   });
-  if (found.length < 3) return;
+  if (found.length < 3) {
+    if (found.length === 2) page.possibleMargin = found.map(({ offset }) => offset);
+    return;
+  }
   for (const { offset } of found) page.margin.add(offset);
   for (let at = 1; at < found.length; at += 1) {
     const [above, below] = [found[at - 1], found[at]];
@@ -280,6 +292,44 @@ function findLaterClaims(pages: IndexedPage[]): LaterClaims | undefined {
   return undefined;
 }
 
+function filedClaimsOf(pages: readonly IndexedPage[], isInLaterClaims: (page: number, offset: number) => boolean): SourceIndex['filedClaims'] {
+  const lines = pages.flatMap((page, at) =>
+    page.lines.flatMap((line, index) =>
+      line.text.trim() && !page.furniture.has(index) && !isInLaterClaims(at, line.start) && !COLUMN_FURNITURE_RE.test(line.text) ? [{ page, line }] : [],
+    ),
+  );
+  const heading = lines.findIndex(({ line }, at) => CLAIMS_HEADING_RE.test(line.text) && FIRST_CLAIM_RE.test(lines[at + 1]?.line.text ?? ''));
+  if (heading === -1) return undefined;
+  const claimLines = lines.slice(heading + 1).filter(({ line }) => !CLAIMS_HEADING_RE.test(line.text));
+  const end = claimLines.findIndex(({ line }) => PART_HEADING_RE.test(line.text));
+  const filed = end === -1 ? claimLines : claimLines.slice(0, end);
+  const hasMargins = pages.some(({ margin }) => margin.size > 0);
+  const textOf = ({ page, line }: (typeof filed)[number]) => {
+    const margin = [...page.margin, ...(hasMargins ? (page.possibleMargin ?? []) : [])].some((offset) => offset >= line.start && offset < line.end);
+    return margin ? line.text.replace(/^\s*\d+/, '') : line.text;
+  };
+
+  const claims: string[] = [];
+  const claimStart = claimStartReader();
+  let lastStart = 0;
+  filed.forEach((entry, at) => {
+    const text = textOf(entry);
+    const start = claimStart(text);
+    if (start?.number === claims.length + 1) {
+      claims.push(start.text);
+      lastStart = at;
+    } else if (claims.length > 0) claims[claims.length - 1] += `\n${text}`;
+  });
+  if (claims.length === 0) return undefined;
+
+  const lastEnd = filed.findIndex(({ line }, at) => at >= lastStart && /\.\s*$/.test(line.text));
+  const firstPage = pages.indexOf(lines[heading].page);
+  const lastPage = pages.indexOf(filed[lastEnd === -1 ? filed.length - 1 : lastEnd].page);
+  // With no full stop, the last claim can go on in the next page.
+  const claimPages = pages.slice(firstPage, lastPage + (lastEnd === -1 ? 2 : 1));
+  return { claims, fromOcr: filed.some(({ page }) => page.fromOcr), hasUnreadPage: claimPages.some((page) => page.sheet !== undefined && !hasOwnText(page)) };
+}
+
 export function indexSource(source: BasisSourceText, language: BasisLanguage): SourceIndex {
   const pages: IndexedPage[] = (
     source.kind === 'pdf'
@@ -302,6 +352,8 @@ export function indexSource(source: BasisSourceText, language: BasisLanguage): S
   const laterClaims = source.kind === 'pdf' ? findLaterClaims(pages) : undefined;
   const isInLaterClaims = (page: number, offset: number) =>
     laterClaims !== undefined && page < laterClaims.endPage && (page > laterClaims.page || (page === laterClaims.page && offset >= laterClaims.offset));
+
+  const filedClaims = filedClaimsOf(pages, isInLaterClaims);
 
   const candidates: ParagraphCandidate[] = [];
   pages.forEach((page, pageIndex) => {
@@ -567,6 +619,7 @@ export function indexSource(source: BasisSourceText, language: BasisLanguage): S
     unreadSheets,
     ...(laterClaims ? { laterClaimsSheet: pages[laterClaims.page].sheet } : {}),
     hasOcr: pages.some((page) => page.fromOcr),
+    ...(filedClaims ? { filedClaims } : {}),
     filedPages: pages.map(({ sheet, text }, page) => ({
       ...(sheet === undefined ? {} : { sheet }),
       text: isInLaterClaims(page, text.length) ? text.slice(0, page === laterClaims?.page ? laterClaims.offset : 0) : text,

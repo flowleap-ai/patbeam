@@ -76,6 +76,11 @@ The check compares words. It never says that an amendment is allowed. That decis
 - **In a Word application, "Use as basis" is in the list,** because the menu on a selection exists only for PDF files.
 - **OCR starts only with "Read with OCR",** for the pages that have no text.
 - **A Word file with no tracked changes** (rule 8, added on 2026-12-24): "Basis" asks for a version from the history and then shows the changes since that version. PatBeam never picks the version, because a wrong one hides amendments. The choice is not kept when the document closes.
+- **Changes with no tracked change** (added on 2027-01-01): an accepted amendment, or text typed while "Track Changes" was off, has no row. PatBeam rejects each tracked change in memory and compares the claims with the claims as filed. The list and the agent get each place that differs, the table names the claims, and the list offers the comparison with an earlier version. Signs in a formula and the letter case of a unit count. On the five EP files of the review it gave no false warning.
+  - It does not compare spaces, hyphens in words, commas, other punctuation, reference signs in brackets, the letters of steps such as "b)", or the number of a claim.
+  - It looks for the words in all claims as filed. So a feature moved from another claim shows only where the parts join, and a claim replaced in full by a copy of another claim does not show.
+  - A short line with no full stop below the last claim, for example a date, is not claim text.
+  - It says that it cannot tell when the application has no claims section, when the section is a scan, or when a page in it has no text.
 - **Open tracked changes in the chosen version count as amendments.** The typical case: the attorney opened the claims with tracked changes and then accepted them all in Word. In a version of a filing pair they count as accepted, because that text was filed.
 - **The comparison matches paragraphs as the marked-up copy of the filing pair does.** For files with no paragraph IDs of Word, both now use the pairs with the highest total word overlap. Before, one deleted claim moved each comparison after it to the wrong claim.
 - **The notes of the basis table name the version.** `check_basis` of the agent still needs tracked changes: it cannot read the history.

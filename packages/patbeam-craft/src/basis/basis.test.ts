@@ -462,7 +462,7 @@ describe('basis check: the source', () => {
       reason: 'different-languages',
       languages: { claims: 'en', source: 'de' },
     });
-    expect(check('1. A gripper.', APPLICATION)).toEqual({ ok: false, reason: 'no-tracked-changes' });
+    expect(check('1. A gripper.', APPLICATION)).toMatchObject({ ok: false, reason: 'no-tracked-changes' });
   });
 
   describe('claims from after the filing in the same PDF', () => {

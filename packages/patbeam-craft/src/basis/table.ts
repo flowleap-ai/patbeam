@@ -4,6 +4,7 @@ import { writeZip } from '../ooxml/zip.js';
 import { describePlaceIn, type BasisCheckResult, type BasisItem } from './check.js';
 import type { BasisUncompared } from './additions.js';
 import type { BasisPlace } from './source.js';
+import { untrackedNote } from './untracked.js';
 import { renumberingNote } from './renumbering.js';
 import { basisWords, type BasisWords } from './words.js';
 
@@ -93,9 +94,11 @@ export function basisTable(result: CheckedBasis): BasisTable {
   const words = basisWords(result.language);
   const rows = result.items.map((item) => tableRow(item, words));
   const open = rows.filter((row) => !row.basis && !row.isClaimDeleted).length;
-  const { unreadSheets, laterClaimsSheet, uncompared, lostChoices, renumbering } = result;
+  const { unreadSheets, laterClaimsSheet, uncompared, lostChoices, untracked, renumbering } = result;
+  const untrackedChanges = untrackedNote(untracked);
   const notes = [
     ...(open > 0 ? [`${count(open, 'row has', 'rows have')} no basis yet.`] : []),
+    ...(untrackedChanges ? [untrackedChanges] : []),
     ...(lostChoices.length > 0 ? [lostChoicesNote(lostChoices.length)] : []),
     ...(renumbering ? [renumberingNote(renumbering)] : []),
     ...(unreadSheets.length > 0
