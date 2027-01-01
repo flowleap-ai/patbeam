@@ -115,8 +115,13 @@ describe('a Word file with no tracked changes', () => {
   };
   const loadAccepted = async () => docxRedlineOf(buildRedlineModel(ACCEPTED));
 
-  async function openAccepted(versions: HistoryVersion[], listFileHistory = async () => versions) {
+  async function openAccepted(
+    versions: HistoryVersion[],
+    listFileHistory = async () => versions,
+    choices: MatterBasisChoice[] = []
+  ) {
     const basis = await makeBasis({
+      choices,
       files: {
         loadBytes: async (file: string) => (file === SOURCE_PATH ? FILED : ACCEPTED),
       } as unknown as BasisContextValue['files'],
@@ -154,6 +159,21 @@ describe('a Word file with no tracked changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Basis' }));
     expect(screen.getByText('No staged changes')).toBeInTheDocument();
     expect(document.querySelector('mark')).toBeNull();
+  });
+
+  it('says that the chosen passages are kept while no version is chosen', async () => {
+    const sha256 = await sha256Of(FILED);
+    const choice = {
+      document: CLAIMS_PATH,
+      key: 'f'.repeat(32),
+      sha256,
+      quote: 'the housing',
+      chosenAt: '2026-12-20T10:00:00Z',
+    };
+    const list = await openAccepted([version('first', 'saved')], undefined, [choice]);
+    await waitFor(() => expect(list).toHaveTextContent('You chose a passage for 1 addition.'));
+    await choose(list, 'first');
+    await waitFor(() => expect(list).not.toHaveTextContent('You chose a passage'));
   });
 
   it('counts the open tracked changes of a version as amendments, unless it was filed', async () => {

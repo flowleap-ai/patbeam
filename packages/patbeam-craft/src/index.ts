@@ -200,6 +200,7 @@ export {
   readBasisAnswer,
   requestBasisSuggestions,
   lostChoicesNote,
+  newestChoices,
 } from './basis/index.js';
 
 export type {

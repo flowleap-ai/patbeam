@@ -426,6 +426,9 @@ export function BasisList({
       : state.status === 'done' &&
         !state.result.ok &&
         state.result.reason === 'no-tracked-changes');
+  const waitingChoices = basis.choices.filter(
+    ({ document, sha256 }) => document === documentPath && sha256 === basis.source?.sha256
+  ).length;
   const [table, setTable] = useState<BasisTable | null>(null);
   const tableOf = (checked: NonNullable<typeof result>): BasisTable => {
     const made = basisTable(checked);
@@ -451,6 +454,15 @@ export function BasisList({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {comparison && state.status !== 'no-source' && <VersionChoice comparison={comparison} />}
+        {waitsForVersion && waitingChoices > 0 && (
+          <p className="mx-2 mt-2 rounded-lg bg-background-secondary px-2.5 py-2 text-xs leading-[17px] text-text-primary">
+            {waitingChoices === 1
+              ? 'You chose a passage for 1 addition. '
+              : `You chose passages for ${waitingChoices} additions. `}
+            The choice is kept, and shows again when you choose the version from before the
+            amendments.
+          </p>
+        )}
         {state.status === 'checking' && !waitsForVersion && (
           <div
             role="status"

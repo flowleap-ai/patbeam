@@ -35,6 +35,15 @@ export const BasisChoiceFileSchema = PassageSchema.extend({
   chosenAt: IsoTimestampSchema,
 });
 
+/**
+ * One choice for each addition of each document, the newest. A shared folder can add a copy of a
+ * file when two people save at the same time.
+ */
+export function newestChoices<T extends z.infer<typeof BasisChoiceFileSchema>>(choices: readonly T[]): T[] {
+  const oldestFirst = [...choices].sort((a, b) => Date.parse(a.chosenAt) - Date.parse(b.chosenAt));
+  return [...new Map(oldestFirst.map((choice) => [`${choice.key}\n${choice.document}`, choice])).values()];
+}
+
 export const BasisAnswerFileSchema = z.object({
   document: RelativePathSchema,
   sha256: Sha256Schema,

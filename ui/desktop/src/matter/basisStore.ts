@@ -7,6 +7,7 @@ import {
   BasisAnswerFileSchema,
   BasisChoiceFileSchema,
   BasisSourceFileSchema,
+  newestChoices,
   RelativePathSchema,
 } from '@patbeam/craft';
 import type { z } from 'zod';
@@ -75,7 +76,7 @@ export class BasisStore {
         path.join(this.directory, BASIS_SOURCE_FILE),
         BasisSourceFileSchema
       ),
-      choices: await readAll(this.directory, BasisChoiceFileSchema),
+      choices: newestChoices(await readAll(this.directory, BasisChoiceFileSchema)),
       answers: latestAnswers(await readAll(this.answersDirectory, BasisAnswerFileSchema)),
     };
   }

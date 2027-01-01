@@ -12,7 +12,7 @@ export { basisTable, basisTableDocx, coverPageNote, laterClaimsNote, lostChoices
 export type { BasisTable, BasisTableRow } from './table.js';
 export { basisWords } from './words.js';
 export type { BasisWords } from './words.js';
-export { BASIS_DIR_NAME, BASIS_SOURCE_FILE, BasisAnswerFileSchema, BasisChoiceFileSchema, BasisSourceFileSchema } from './files.js';
+export { BASIS_DIR_NAME, BASIS_SOURCE_FILE, BasisAnswerFileSchema, BasisChoiceFileSchema, BasisSourceFileSchema, newestChoices } from './files.js';
 export { renumberingNote } from './renumbering.js';
 export type { BasisRenumbering } from './renumbering.js';
 export { basisRowsToAsk, readBasisAnswer, requestBasisSuggestions } from './suggest.js';

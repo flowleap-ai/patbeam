@@ -11,6 +11,7 @@ import {
   coverPageNote,
   describeBasisPlace,
   laterClaimsNote,
+  newestChoices,
   renumberingNote,
   uncomparedTexts,
   type BasisCheckRefusal,
@@ -149,7 +150,7 @@ export async function checkBasisInMatter({ root, file }: { root: string; file: s
   const result = checkBasis(
     buildRedlineModel(await readFile(claims.realPath)),
     { markedSha256: marked.sha256, ...source },
-    choices.flatMap((choice) => (choice?.document === claims.relativePath ? [choice] : []))
+    newestChoices(choices.flatMap((choice) => (choice?.document === claims.relativePath ? [choice] : [])))
   );
   if (!result.ok) throw new BasisReadError(result.reason, REFUSALS[result.reason]);
 

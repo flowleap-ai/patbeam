@@ -48,7 +48,7 @@ function candidatesOf(additions: readonly BasisAddition[], uniqueParagraphs: Rea
     seen.set(identity, count + 1);
     return count;
   };
-  return additions.map((item) => {
+  const candidates = additions.map((item) => {
     const textOf = (tokens: readonly Token[]) => tokens.map((token) => token.forms[0]).join(' ');
     const words = [textOf(item.before), textOf(item.addition), textOf(item.after)];
     const count = countOf([item.claim ?? '', ...words].join('\n'));
@@ -63,6 +63,9 @@ function candidatesOf(additions: readonly BasisAddition[], uniqueParagraphs: Rea
       ...(uniqueParagraphs.has(item.paraId) ? { paragraphKey } : {}),
     };
   });
+  // When one number change is already accepted, another claim can have the earlier number: it is then not clear.
+  const unchanged = new Set(candidates.filter(({ earlierKey }) => earlierKey === undefined).map(({ key }) => key));
+  return candidates.map(({ earlierKey, ...row }) => (earlierKey === undefined || unchanged.has(earlierKey) ? row : { ...row, earlierKey }));
 }
 
 /**
@@ -85,21 +88,24 @@ export function matchChoices(
       choiceAt.set(row, choice);
       return false;
     });
-  const earlierRow = (choice: BasisChoice) => candidates.findIndex(({ earlierKey }) => earlierKey === choice.key);
-
   const withoutParagraph = assign(choices, ({ paragraphKey }) => (paragraphKey === undefined ? -1 : candidates.findIndex((row) => row.paragraphKey === paragraphKey)));
-  const withoutNumber = assign(withoutParagraph, (choice) => {
-    const row = candidates.findIndex(({ key, otherKey }) => key === choice.key || otherKey === choice.key);
-    const isFromBeforeParagraphKeys = choice.paragraphKey === undefined && candidates[row]?.paragraphKey !== undefined;
-    const earlier = earlierRow(choice);
-    return isFromBeforeParagraphKeys && earlier !== -1 && earlier !== row ? -1 : row;
+  const unmatched = assign(withoutParagraph, (choice) => {
+    // Two different paragraphs: the claim of the choice is gone, and this one has its number and its words.
+    const canHave = (row: Candidate) => choice.paragraphKey === undefined || row.paragraphKey === undefined;
+    const earlier = candidates.findIndex((row) => canHave(row) && row.earlierKey === choice.key);
+    const same = candidates.findIndex((row) => canHave(row) && (row.key === choice.key || row.otherKey === choice.key));
+    if (same === -1 || same === earlier) return earlier;
+    const { paragraphKey, earlierKey, otherKey } = candidates[same];
+    // With no paragraph ID, the choice for a renumbered claim has the earlier number in its key.
+    if (paragraphKey === undefined && earlierKey !== undefined && otherKey !== choice.key) return earlier;
+    return earlier === -1 ? same : -1;
   });
-  const unmatched = assign(withoutNumber, (choice) => (candidates.some(({ key }) => key === choice.key) ? -1 : earlierRow(choice)));
 
-  const takenKeys = new Set([...choiceAt.values()].map(({ key }) => key));
+  const takenKeys = new Set(choices.map(({ key }) => key));
   const identities = new Map(
     additions.map((item, row): [BasisAddition, AdditionIdentity] => {
-      const { key, otherKey, paragraphKey } = candidates[row];
+      const { key: numberKey, earlierKey, otherKey, paragraphKey } = candidates[row];
+      const key = paragraphKey === undefined && earlierKey !== undefined ? earlierKey : numberKey;
       const choice = choiceAt.get(row);
       return [
         item,

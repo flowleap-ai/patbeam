@@ -55,6 +55,28 @@ describe('a chosen passage after the claims get new numbers', () => {
     expect(left.lostChoices).toMatchObject([{ key: third.key, reason: 'no-row' }]);
   });
 
+  it('does not move to the claim that takes the number of a deleted claim', () => {
+    const twins = `1. A device.\n2. The device, wherein ${ARM}\n3. The device, wherein ${ARM}`;
+    const second = choose(twins, 2, 'an adhesive layer', IDS);
+    for (const [left, ids] of [
+      [`1. A device.\n2. The device, wherein ${ARM}`, ['AA', 'CC']],
+      [`1. A device.\n{-2. The device, wherein the arm is to the base.-}\n{-3-}{+2+}. The device, wherein ${ARM}`, IDS],
+    ] as const) {
+      const result = check(left, [second], [...ids]);
+      expect(result.items.some((item) => item.result === 'chosen')).toBe(false);
+      expect(result.lostChoices).toMatchObject([{ key: second.key, reason: 'no-row' }]);
+    }
+  });
+
+  it('follows the tracked number in a file with no paragraph IDs', () => {
+    const twins = `1. A device.\n2. A cover.\n3. The device, wherein ${ARM}\n4. The device, wherein ${ARM}`;
+    const tracked = `1. A device.\n{-2. A cover.-}\n{-3-}{+2+}. The device, wherein ${ARM}\n{-4-}{+3+}. The device, wherein ${ARM}`;
+    const third = choose(twins, 3, 'an adhesive layer');
+    expect(basisOf(tracked, [third])).toEqual([[2, 'an adhesive layer'], [3, 'not-found']]);
+    const added = choose(tracked, 3, 'a thin film', [], [third]);
+    expect(basisOf(tracked, [third, added])).toEqual([[2, 'an adhesive layer'], [3, 'a thin film']]);
+  });
+
   it('is lost, not guessed, when an old choice fits two claims', () => {
     const twins = `1. A device.\n2. A cover.\n3. The device, wherein ${ARM}\n4. The device, wherein ${ARM}`;
     const tracked = `1. A device.\n{-2. A cover.-}\n{-3-}{+2+}. The device, wherein ${ARM}\n{-4-}{+3+}. The device, wherein ${ARM}`;
@@ -63,7 +85,9 @@ describe('a chosen passage after the claims get new numbers', () => {
     expect(result.items.some((item) => item.result === 'chosen')).toBe(false);
     expect(result.lostChoices).toMatchObject([{ key: old.key, reason: 'no-row' }]);
     const again = choose(tracked, 3, 'a thin film', IDS, [old]);
-    expect(basisOf(tracked, [again], IDS)).toEqual([[2, 'not-found'], [3, 'a thin film']]);
+    // The same key is the same file: the lost passage would be gone before the person sees it.
+    expect(again.key).not.toBe(old.key);
+    expect(basisOf(tracked, [old, again], IDS)).toEqual([[2, 'not-found'], [3, 'a thin film']]);
   });
 
   it('gives each row its own key, so a new choice never takes the file of another', () => {

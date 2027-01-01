@@ -68,6 +68,18 @@ describe('BasisStore', () => {
     expect(old).not.toHaveProperty('more');
   });
 
+  it('reads only the newest of two choices for one addition, when a shared folder adds a copy', async () => {
+    const choice = { document: 'Claims.docx', key: KEY, sha256: sha('x'), quote: 'pad 14' };
+    await store.saveChoice(choice);
+    const directory = path.join(folder, '.patbeam', 'basis');
+    const [name] = await fs.readdir(directory);
+    for (const copy of ['0 copy.json', `${name} copy.json`]) {
+      const old = { ...choice, quote: 'old', chosenAt: '2020-01-01T00:00:00Z' };
+      await fs.writeFile(path.join(directory, copy), JSON.stringify(old));
+    }
+    expect((await store.read()).choices.map(({ quote }) => quote)).toEqual(['pad 14']);
+  });
+
   it('refuses a path outside the matter, another file type and a wrong key', async () => {
     await fs.writeFile(path.join(folder, 'notes.md'), 'x');
     await expect(store.markSource('../secret.pdf')).rejects.toThrow();
