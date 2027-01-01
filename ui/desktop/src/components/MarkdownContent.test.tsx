@@ -290,6 +290,31 @@ console.log('Hello, World!');
     });
   });
 
+  describe('Table layout', () => {
+    it('gives each table its own horizontal scroll container', () => {
+      const { container } = renderWithIntl(
+        <MarkdownContent content={'| Publication |\n|---|\n| EP 4215094 B1 |'} />
+      );
+
+      expect(container.querySelector('table')?.parentElement).toHaveClass('markdown-table-scroll');
+    });
+
+    it('only lets code and links with long unbroken text break mid-word', () => {
+      const longCode = 'a'.repeat(60);
+      const longUrl = `https://example.com/${'b'.repeat(60)}`;
+      renderWithIntl(
+        <MarkdownContent
+          content={`| Value |\n|---|\n| \`2021-12-03\` |\n| \`${longCode}\` |\n| [EP 4215094 B1](https://example.com) |\n| ${longUrl} |`}
+        />
+      );
+
+      expect(screen.getByText('2021-12-03')).not.toHaveAttribute('data-long-text');
+      expect(screen.getByText(longCode)).toHaveAttribute('data-long-text');
+      expect(screen.getByText('EP 4215094 B1')).not.toHaveAttribute('data-long-text');
+      expect(screen.getByText(longUrl)).toHaveAttribute('data-long-text');
+    });
+  });
+
   describe('Error Handling', () => {
     it('handles empty content gracefully', async () => {
       renderWithIntl(<MarkdownContent content="" />);

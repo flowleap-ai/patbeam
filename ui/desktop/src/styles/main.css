@@ -909,6 +909,22 @@ pre:has(> code.bg-inline-code) {
   );
 }
 
+/* Chat text may break mid-word, which lets the browser shrink table columns to
+   a few characters. Inside tables, keep words whole and scroll instead. */
+.markdown-table-scroll {
+  overflow-x: auto;
+  word-break: normal;
+}
+
+.markdown-table-scroll a:not([data-long-text]) {
+  word-break: normal;
+}
+
+.markdown-table-scroll code:not([data-long-text]) {
+  word-break: normal;
+  white-space: nowrap;
+}
+
 /* KaTeX Math Rendering */
 
 .prose .katex {
