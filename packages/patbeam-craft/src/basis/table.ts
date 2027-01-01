@@ -79,6 +79,10 @@ export function coverPageNote(sheet: number): string {
   return `Page ${sheet} is the cover page of the publication. Its abstract is not a basis (Article 85 EPC), so PatBeam did not use this page.`;
 }
 
+export function lostChoicesNote(number: number): string {
+  return `${count(number, 'chosen passage is', 'chosen passages are')} not in this table, because the amendment changed or the words were not found in the application.`;
+}
+
 /** Each text one time: a reference sign can be in most of the claims. */
 export function uncomparedTexts(uncompared: readonly BasisUncompared[]): string[] {
   return [...new Set(uncompared.map(({ text }) => text.trim()))];
@@ -89,9 +93,10 @@ export function basisTable(result: CheckedBasis): BasisTable {
   const words = basisWords(result.language);
   const rows = result.items.map((item) => tableRow(item, words));
   const open = rows.filter((row) => !row.basis && !row.isClaimDeleted).length;
-  const { unreadSheets, laterClaimsSheet, uncompared, renumbering } = result;
+  const { unreadSheets, laterClaimsSheet, uncompared, lostChoices, renumbering } = result;
   const notes = [
     ...(open > 0 ? [`${count(open, 'row has', 'rows have')} no basis yet.`] : []),
+    ...(lostChoices.length > 0 ? [lostChoicesNote(lostChoices.length)] : []),
     ...(renumbering ? [renumberingNote(renumbering)] : []),
     ...(unreadSheets.length > 0
       ? [`${count(unreadSheets.length, 'page has', 'pages have')} no text and ${unreadSheets.length === 1 ? 'was' : 'were'} not checked. In the PDF: ${unreadSheets.join(', ')}.`]

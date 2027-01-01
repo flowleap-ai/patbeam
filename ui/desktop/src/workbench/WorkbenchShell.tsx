@@ -26,7 +26,6 @@ import {
   basisTableDocx,
   shouldTrackInHistory,
   type BasisItem,
-  type BasisPlace,
   type BasisPlacePart,
   type BasisTable,
   type WorkbenchLayout,
@@ -141,10 +140,9 @@ import {
 import {
   askAgentAboutBasis,
   BasisContext,
-  type BasisChoosing,
   type BasisContextValue,
-  passagesOfPlaces,
   useBasisAi,
+  useBasisChoosing,
   useMatterBasis,
 } from './basis';
 import { DEFAULT_PATLEAP_URL, WebPane, normalizeWebUrl } from './web';
@@ -281,6 +279,10 @@ function isFileDrag(event: React.DragEvent): boolean {
 /** The chat body and the composer take dropped files as chat attachments: we leave those drops alone. */
 function isOverChatDropZone(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[data-drop-zone="true"]') !== null;
+}
+
+function showPassageProblem(message: string): void {
+  toastError({ title: 'These words cannot be the basis', msg: message });
 }
 
 function showBasisError(message: string): void {
@@ -1177,8 +1179,14 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
   const { source: basisSource, saveChoice, removeChoice, saveAnswer, markSource } = matterBasis;
   const basisAi = useBasisAi(workbench.folderPath, saveAnswer);
   const basisSourcePath = basisSource?.document;
-  const [basisChoosing, setBasisChoosing] = useState<BasisChoosing | null>(null);
-  useEffect(() => setBasisChoosing(null), [currentJobKey, basisSourcePath]);
+  const {
+    choosing: basisChoosing,
+    start: startBasisChoosing,
+    cancel: cancelBasisChoosing,
+    chooseQuote: chooseBasisQuote,
+    choosePlaces: chooseBasisPlaces,
+  } = useBasisChoosing(basisSource?.sha256, saveChoice, showPassageProblem);
+  useEffect(cancelBasisChoosing, [cancelBasisChoosing, currentJobKey, basisSourcePath]);
 
   const panesStateRef = useRef(panesState);
   panesStateRef.current = panesState;
@@ -1216,31 +1224,6 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
     [basisSourcePath, handleOpenPassageTarget]
   );
 
-  const chooseBasisQuote = useCallback(
-    (quote: string, sheet?: number) => {
-      if (!basisChoosing || !basisSource) return;
-      setBasisChoosing(null);
-      void saveChoice({
-        ...basisChoosing,
-        sha256: basisSource.sha256,
-        quote,
-        ...(sheet === undefined ? {} : { sheet }),
-      });
-    },
-    [basisChoosing, basisSource, saveChoice]
-  );
-  const chooseBasisPlaces = useCallback(
-    (choosing: BasisChoosing, places: readonly BasisPlace[]) => {
-      if (!basisSource || places.length === 0) return;
-      setBasisChoosing(null);
-      void saveChoice({
-        ...choosing,
-        sha256: basisSource.sha256,
-        ...passagesOfPlaces(places),
-      });
-    },
-    [basisSource, saveChoice]
-  );
   const handleUseAsBasis = useCallback(
     (draft: AnnotationDraft) => {
       if (draft.anchor.quote) chooseBasisQuote(draft.anchor.quote, draft.anchor.page);
@@ -1315,12 +1298,12 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
       markSource: (path) => void markSource(path),
       chooseFile: () => setFilesMenuOpen(true),
       showPlace: showBasisPlace,
-      startChoosing: (choosing) => {
+      startChoosing: (choosing, application) => {
         if (!basisSourcePath) return;
-        setBasisChoosing(choosing);
+        startBasisChoosing(choosing, application);
         openMatterFile(basisSourcePath, { beside: true });
       },
-      cancelChoosing: () => setBasisChoosing(null),
+      cancelChoosing: cancelBasisChoosing,
       chooseQuote: chooseBasisQuote,
       choosePlaces: chooseBasisPlaces,
       removeChoice: ({ document, key }) => void removeChoice(document, key),
@@ -1340,6 +1323,8 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
     basisCandidatePath,
     basisCandidateName,
     basisChoosing,
+    startBasisChoosing,
+    cancelBasisChoosing,
     markSource,
     removeChoice,
     showBasisPlace,

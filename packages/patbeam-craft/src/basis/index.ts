@@ -1,12 +1,14 @@
 export { checkBasis, describeBasisPlace } from './check.js';
 export type { BasisCheckRefusal, BasisCheckResult, BasisChoice, BasisItem, BasisPartialPhrase, BasisPassage, BasisSource } from './check.js';
+export { basisPassageProblem } from './choices.js';
+export type { BasisPassageProblem, LostBasisChoice } from './choices.js';
 export { countWords, createWordFinder } from './find.js';
 export type { SameWords, WordFinder } from './find.js';
 export { basisSourceFromDocx } from './source.js';
 export type { BasisPlace, BasisPlacePart, BasisSourcePage, BasisSourceText } from './source.js';
 export type { BasisUncompared } from './additions.js';
 export type { BasisLanguage } from './tokens.js';
-export { basisTable, basisTableDocx, coverPageNote, laterClaimsNote, uncomparedTexts } from './table.js';
+export { basisTable, basisTableDocx, coverPageNote, laterClaimsNote, lostChoicesNote, uncomparedTexts } from './table.js';
 export type { BasisTable, BasisTableRow } from './table.js';
 export { basisWords } from './words.js';
 export type { BasisWords } from './words.js';

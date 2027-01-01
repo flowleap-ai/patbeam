@@ -182,6 +182,7 @@ export {
   BasisAnswerFileSchema,
   BasisChoiceFileSchema,
   BasisSourceFileSchema,
+  basisPassageProblem,
   basisSourceFromDocx,
   basisTable,
   basisTableDocx,
@@ -198,6 +199,7 @@ export {
   basisRowsToAsk,
   readBasisAnswer,
   requestBasisSuggestions,
+  lostChoicesNote,
 } from './basis/index.js';
 
 export type {
@@ -225,6 +227,8 @@ export type {
   BasisUncompared,
   SameWords,
   WordFinder,
+  BasisPassageProblem,
+  LostBasisChoice,
 } from './basis/index.js';
 
 export { RESPONSE_STRENGTHS, selectionHeading, selectionMessage } from './offer/offer.js';

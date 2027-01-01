@@ -34,12 +34,14 @@ describe('BasisStore', () => {
     const choice = {
       document: 'Claims.docx',
       key: KEY,
+      paragraphKey: 'b'.repeat(32),
       sha256: sha('x'),
       sheet: 8,
       quote: 'pad 14',
     };
     await store.saveChoice(choice);
     await store.saveChoice({ ...choice, quote: 'an adhesive layer' });
+    expect((await store.read()).choices[0].paragraphKey).toBe(choice.paragraphKey);
     const both = await store.saveChoice({ ...choice, document: 'Other.docx' });
     expect(both.choices.map(({ document, quote }) => `${document}: ${quote}`).sort()).toEqual([
       'Claims.docx: an adhesive layer',

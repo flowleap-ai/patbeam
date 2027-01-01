@@ -220,6 +220,8 @@ export interface MatterBasisChoice extends MatterBasisPassage {
   document: string;
   /** The `key` of the addition from `checkBasis`. */
   key: string;
+  /** The `paragraphKey` of the addition. It finds the addition again when its claim has a new number. */
+  paragraphKey?: string;
   /** SHA-256 of the application that holds the passages. */
   sha256: string;
   /** The other passages, when the person chose more than one. */

@@ -162,6 +162,13 @@ export async function checkBasisInMatter({ root, file }: { root: string; file: s
     application_as_filed: marked.document,
     rows: result.items.map((item) => rowFor(item, linkOf)),
     ...(result.uncompared.length > 0 ? { not_compared: uncomparedTexts(result.uncompared) } : {}),
+    ...(result.lostChoices.length > 0
+      ? {
+          unused_choices: result.lostChoices.map(({ passages, reason }) => ({ quotes: passages.map(({ quote }) => quote), reason })),
+          unused_choices_note:
+            'The attorney chose these passages, but they are the basis of no row now. "no-row": the amendment changed, or it is accepted or removed. "not-in-source": the words are not in the text that was read. Tell the attorney. Do not give them a row yourself.',
+        }
+      : {}),
     ...(result.renumbering ? { renumbered_claims_note: renumberingNote(result.renumbering) } : {}),
     ...(result.unreadSheets.length > 0
       ? {
