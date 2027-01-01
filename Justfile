@@ -129,7 +129,8 @@ debug-ui-main-process:
 package-ui:
     @just release-binary
     @echo "Packaging desktop app..."
-    cd ui/desktop && pnpm install && pnpm run install:patbeam-mcp && pnpm run package
+    @# A different pnpm major version has to recreate node_modules, and without a terminal it cannot ask first.
+    cd ui/desktop && pnpm install --config.confirmModulesPurge=false && pnpm run install:patbeam-mcp && pnpm run package
     @echo "Signing with entitlements..."
     codesign --force --deep --sign - --entitlements ui/desktop/entitlements.plist ui/desktop/out/PatBeam-darwin-arm64/PatBeam.app
     @echo "Done! Launch with: open ui/desktop/out/PatBeam-darwin-arm64/PatBeam.app"
