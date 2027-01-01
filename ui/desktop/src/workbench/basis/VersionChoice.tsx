@@ -1,9 +1,18 @@
 import { useId } from 'react';
+import { cn } from '../../utils';
 import { formatHistoryTime } from '../history/historyFormat';
+import { actionClass } from './styles';
 import type { VersionComparison } from './useVersionComparison';
 
-/** Which version the amendments start from, for a Word file with no tracked changes. */
-export function VersionChoice({ comparison }: { comparison: VersionComparison }) {
+/** Which version the amendments start from. */
+export function VersionChoice({
+  comparison,
+  onStop,
+}: {
+  comparison: VersionComparison;
+  /** Goes back to the tracked changes. Absent when the document has none. */
+  onStop?: () => void;
+}) {
   const selectId = useId();
   const { versions, reload, choose, status } = comparison;
   if (!versions) return null;
@@ -24,8 +33,9 @@ export function VersionChoice({ comparison }: { comparison: VersionComparison })
   if (versions.length === 0) {
     return (
       <p className="px-3 py-4 text-[13px] leading-[19px] text-text-primary">
-        This document has no tracked changes, and PatBeam has no earlier version of it to compare
-        with.
+        {onStop
+          ? 'PatBeam has no earlier version of this document to compare with.'
+          : 'This document has no tracked changes, and PatBeam has no earlier version of it to compare with.'}
       </p>
     );
   }
@@ -34,7 +44,8 @@ export function VersionChoice({ comparison }: { comparison: VersionComparison })
     <div className="flex flex-col gap-1.5 border-b border-border-secondary px-3 py-2.5 text-xs leading-[17px] text-text-secondary">
       {status === 'not-chosen' && (
         <p className="text-[13px] leading-[19px] text-text-primary">
-          This document has no tracked changes. Choose the version from before the amendments.
+          {onStop ? '' : 'This document has no tracked changes. '}Choose the version from before the
+          amendments.
         </p>
       )}
       <label htmlFor={selectId} className="font-medium text-text-primary">
@@ -67,6 +78,11 @@ export function VersionChoice({ comparison }: { comparison: VersionComparison })
       )}
       {status === 'done' && comparison.redline.model.changes.length === 0 && (
         <p className="text-text-primary">The text is the same as in this version.</p>
+      )}
+      {onStop && (
+        <button type="button" className={cn(actionClass, 'self-start')} onClick={onStop}>
+          Show only tracked changes
+        </button>
       )}
     </div>
   );

@@ -18,6 +18,7 @@ import { BasisTableDialog } from './BasisTableDialog';
 import { LostChoices } from './LostChoices';
 import { sheetRanges } from './sheetRanges';
 import { actionClass, placeClass } from './styles';
+import { UntrackedChanges } from './UntrackedChanges';
 import { RowSuggestion, SuggestCard, TurnOnAiDialog } from './Suggestions';
 import { type BasisSuggestionsState, useBasisSuggestions } from './useBasisSuggestions';
 import type { BasisContextValue } from './basisContext';
@@ -395,8 +396,12 @@ export interface BasisListProps {
   state: BasisCheckState;
   ocr: OcrState;
   readWithOcr?: () => void;
-  /** For a file with no tracked changes: the changes since a kept version. */
+  /** The changes since a kept version: for a file with no tracked changes, or when the person asks. */
   comparison?: VersionComparison | null;
+  /** Compares with a kept version. Absent when the file has no history or the comparison is already on. */
+  onCompare?: () => void;
+  /** Goes back to the tracked changes of the file. Absent when it has none. */
+  onStopComparing?: () => void;
   currentIndex: number | null;
   onSelect: (index: number) => void;
   className?: string;
@@ -410,6 +415,8 @@ export function BasisList({
   ocr,
   readWithOcr,
   comparison,
+  onCompare,
+  onStopComparing,
   currentIndex,
   onSelect,
   className,
@@ -421,6 +428,7 @@ export function BasisList({
   // The choice of the version replaces these two messages.
   const waitsForVersion =
     comparison != null &&
+    !onStopComparing &&
     (state.status === 'checking'
       ? comparison.status === 'not-chosen' || comparison.status === 'failed'
       : state.status === 'done' &&
@@ -453,7 +461,9 @@ export function BasisList({
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {comparison && state.status !== 'no-source' && <VersionChoice comparison={comparison} />}
+        {comparison && state.status !== 'no-source' && (
+          <VersionChoice comparison={comparison} onStop={onStopComparing} />
+        )}
         {waitsForVersion && waitingChoices > 0 && (
           <p className="mx-2 mt-2 rounded-lg bg-background-secondary px-2.5 py-2 text-xs leading-[17px] text-text-primary">
             {waitingChoices === 1
@@ -519,6 +529,11 @@ export function BasisList({
                 {coverPageNote(result.coverSheet)}
               </p>
             )}
+            <UntrackedChanges
+              untracked={result.untracked}
+              hasVersion={comparison?.status === 'done'}
+              {...(onCompare ? { onCompare } : {})}
+            />
             <LostChoices
               choices={result.lostChoices}
               unreadSheets={unread}

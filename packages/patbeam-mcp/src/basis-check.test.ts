@@ -22,6 +22,8 @@ interface Output {
   code?: string;
   rows: Row[];
   unused_choices?: { quotes: string[]; reason: string }[];
+  untracked_changes?: { claim: number; differences: { text: string }[] }[];
+  untracked_changes_note?: string;
   notice: string;
 }
 
@@ -110,6 +112,28 @@ describe('check_basis', () => {
     expect(lost.unused_choices).toEqual([{ quotes: [choice.quote], reason: 'no-row' }]);
     await writeFile(path.join(root, '.patbeam', 'basis', 'choice.json'), JSON.stringify({ ...choice, document: 'Andere.docx' }));
     expect((await check()).output.rows[1].result).toBe('not-found');
+  });
+
+  it('says that the rows are not complete when the claims have changes with no tracking', async () => {
+    await mark('Anmeldung.pdf');
+    expect((await check()).output.untracked_changes_note).toMatch(/cannot tell if there are others/);
+
+    await tool('write_docx').call({ file_path: path.join(root, 'filed.docx'), markdown: 'Claims\n\n1. A device with a sensor and a pad.' });
+    await tool('write_docx').call({ file_path: path.join(root, 'typed.docx'), markdown: '1. A device with a titanium sensor and a pad.' });
+    const typed = new Uint8Array(await readFile(path.join(root, 'typed.docx')));
+    const claim = readDocxParagraphs(typed).find((paragraph) => paragraph.baseText)!;
+    const staged = proposeDocxChanges(
+      typed,
+      [{ paraId: claim.paraId, baseTextHash: claim.baseTextHash, operations: [{ kind: 'insert', newText: ' The pad is soft.' }] }],
+      'Mara Keller'
+    );
+    if (!staged.ok) throw new Error(JSON.stringify(staged.refusals));
+    await writeFile(path.join(root, 'typed.docx'), staged.docx);
+    await mark('filed.docx');
+    const { output } = await check('typed.docx');
+    expect(output.rows).toHaveLength(1);
+    expect(output.untracked_changes).toMatchObject([{ claim: 1, differences: [{ text: 'titanium' }] }]);
+    expect(output.untracked_changes_note).toContain('Claim 1 has changes that are not tracked');
   });
 
   it('refuses when no file is marked, when the file changed and outside the matter', async () => {

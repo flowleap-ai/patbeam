@@ -90,11 +90,68 @@ async function openList(): Promise<HTMLElement> {
   return screen.findByRole('complementary', { name: 'Basis' });
 }
 
-const rowsOf = (list: HTMLElement) => within(list).getAllByRole('listitem');
+const noticeIn = (list: HTMLElement) =>
+  within(list).findByRole('region', { name: 'Changes that are not tracked' });
+const rowsOf = (list: HTMLElement) =>
+  within(list)
+    .getAllByRole('listitem')
+    .filter((item) => !item.closest('[aria-label="Changes that are not tracked"]'));
 
 afterEach(() => {
   vi.clearAllMocks();
   document.getSelection()?.removeAllRanges();
+});
+
+describe('a Word file with tracked changes and others that are not tracked', () => {
+  const versions: HistoryVersion[] = [
+    {
+      id: 'first',
+      kind: 'saved',
+      label: 'Version first',
+      timestamp: Date.UTC(2026, 11, 20, 10),
+      actor: 'person',
+      sizeBytes: 1,
+    },
+  ];
+  const openWith = async (history?: BasisContextValue['history']) => {
+    const basis = await makeBasis({
+      files: {
+        loadBytes: async (file: string) => (file === SOURCE_PATH ? FILED : CLAIMS),
+      } as unknown as BasisContextValue['files'],
+      ...(history ? { history } : {}),
+    });
+    render(pane(basis), { wrapper: IntlTestWrapper });
+    return openList();
+  };
+
+  it('shows what is not tracked, and compares with a version when the person asks', async () => {
+    const list = await openWith({
+      listFileHistory: async () => versions,
+      readFileVersion: async () => FILED,
+    });
+    const notice = await noticeIn(list);
+    expect(notice).toHaveTextContent('This list is not complete');
+    expect(within(notice).getAllByRole('listitem')[0]).toHaveTextContent(/^Claim \d+: … /);
+    await waitFor(() => expect(rowsOf(list)).toHaveLength(3));
+
+    fireEvent.click(within(notice).getByRole('button', { name: /^Compare with an earlier/ }));
+    const select = await within(list).findByLabelText('Compare with');
+    expect(list).not.toHaveTextContent('no tracked changes');
+    expect(rowsOf(list)).toHaveLength(3);
+
+    fireEvent.change(select, { target: { value: 'first' } });
+    expect(await screen.findByText(/changes since the version$/)).toBeInTheDocument();
+    await waitFor(() => expect(rowsOf(list)).toHaveLength(2));
+
+    fireEvent.click(within(list).getByRole('button', { name: 'Show only tracked changes' }));
+    await waitFor(() => expect(rowsOf(list)).toHaveLength(3));
+    expect(within(list).queryByLabelText('Compare with')).toBeNull();
+  });
+
+  it('offers no comparison without a history', async () => {
+    const notice = await noticeIn(await openWith());
+    expect(within(notice).queryByRole('button')).toBeNull();
+  });
 });
 
 describe('a Word file with no tracked changes', () => {
@@ -468,6 +525,7 @@ describe('the "Basis" list of the review pane', () => {
       })),
       renumbering: { claims: [{ from: 3, to: 2 }], references: 1, changeIds: ['4'] },
       lostChoices: [],
+      untracked: { status: 'unknown' as const, reason: 'no-filed-claims' as const },
       unreadSheets: [],
       hasOcrText: false,
       language: 'en' as const,
@@ -497,6 +555,7 @@ describe('the "Basis" list of the review pane', () => {
     expect(list).toHaveTextContent(
       'Claims renumbered: 3 to 2. 1 reference follows the new numbers.'
     );
+    expect(list).toHaveTextContent('Only tracked changes were checked. PatBeam cannot tell');
     expect(list).toHaveTextContent('Not compared, no words: “(26)” “(10)”');
     const rows = rowsOf(list);
     expect(rows[0]).toHaveTextContent('Parts found, but not together');

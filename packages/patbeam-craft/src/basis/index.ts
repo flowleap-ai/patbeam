@@ -2,6 +2,8 @@ export { checkBasis, describeBasisPlace } from './check.js';
 export type { BasisCheckRefusal, BasisCheckResult, BasisChoice, BasisItem, BasisPartialPhrase, BasisPassage, BasisSource } from './check.js';
 export { basisPassageProblem } from './choices.js';
 export type { BasisPassageProblem, LostBasisChoice } from './choices.js';
+export { untrackedNote } from './untracked.js';
+export type { UntrackedAmendments, UntrackedDifference } from './untracked.js';
 export { countWords, createWordFinder } from './find.js';
 export type { SameWords, WordFinder } from './find.js';
 export { basisSourceFromDocx } from './source.js';

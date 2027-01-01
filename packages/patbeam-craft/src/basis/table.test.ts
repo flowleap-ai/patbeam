@@ -11,7 +11,7 @@ const ITEMS: BasisItem[] = [
   { ...row, claim: 2, result: 'chosen', text: 'bonded', places: [place('0036', 'an adhesive layer', true), place('0012', 'bonded to the plate')] },
   { claim: 3, paraId: 'p', changeIds: ['9'], authors: ['Mara Keller'], text: 'by means of a spring (26)', result: 'deletion' },
 ];
-const result = (changes: Partial<Extract<BasisCheckResult, { ok: true }>> = {}) => ({ ok: true as const, items: ITEMS, uncompared: [], lostChoices: [], unreadSheets: [], hasOcrText: false, language: 'en' as const, ...changes });
+const result = (changes: Partial<Extract<BasisCheckResult, { ok: true }>> = {}) => ({ ok: true as const, items: ITEMS, uncompared: [], lostChoices: [], untracked: { status: 'checked' as const, claims: [] }, unreadSheets: [], hasOcrText: false, language: 'en' as const, ...changes });
 
 describe('the basis table', () => {
   it('gives a basis only for the same words and for a passage that the attorney chose', () => {

@@ -53,6 +53,10 @@ export interface Amendments {
   renumbering?: BasisRenumbering;
   /** The accepted text of each claim. */
   claims: Map<number, string>;
+  /** Each claim that is still there, with its tracked changes rejected and without its number. */
+  originalClaims: { claim: number; text: string }[];
+  /** With the claims that a tracked change deletes. */
+  originalClaimCount: number;
 }
 
 type ParagraphBlock = Extract<RedlineBlock, { kind: 'paragraph' }>;
@@ -214,6 +218,7 @@ export function readAmendments(model: RedlineModel, language: BasisLanguage): Am
   const items: Amendments['items'] = [];
   const uncompared: BasisUncompared[] = [];
   const claims = new Map<number, string>();
+  const originals: { claim: number | undefined; text: string }[] = [];
   let claim: number | undefined;
   let deletedClaim: number | undefined;
 
@@ -229,6 +234,13 @@ export function readAmendments(model: RedlineModel, language: BasisLanguage): Am
       else if (number) claim = Number(number[1]);
     }
     if (claim !== undefined) claims.set(claim, `${claims.get(claim) ?? ''}${text}\n`);
+    if (original.trim() && paragraphIndex >= heading) {
+      const isClaimStart = claimNumberOf({ block, text: original }) !== null;
+      const last = originals.at(-1);
+      if (isClaimStart) originals.push({ claim: isDeleted ? undefined : claim, text: original.replace(CLAIM_NUMBER_RE, '') });
+      // A claim ends with a full stop. Text below the last claim, for example a date, is not in it.
+      else if (last && !/\.\s*$/.test(last.text)) last.text += `\n${original}`;
+    }
     const at = { ...(claim === undefined ? {} : { claim }), paraId: block.paraId };
 
     const tokens = tokenize(text, language);
@@ -306,5 +318,6 @@ export function readAmendments(model: RedlineModel, language: BasisLanguage): Am
       if (rangeText && !covered.has(range)) uncompared.push({ ...at, changeIds: range.changeIds, text: rangeText });
     }
   });
-  return { items, uncompared, ...(renumbering ? { renumbering } : {}), claims };
+  const originalClaims = originals.flatMap(({ claim: number, text }) => (number === undefined ? [] : [{ claim: number, text }]));
+  return { items, uncompared, ...(renumbering ? { renumbering } : {}), claims, originalClaims, originalClaimCount: originals.length };
 }

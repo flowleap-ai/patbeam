@@ -201,6 +201,7 @@ export {
   requestBasisSuggestions,
   lostChoicesNote,
   newestChoices,
+  untrackedNote,
 } from './basis/index.js';
 
 export type {
@@ -230,6 +231,8 @@ export type {
   WordFinder,
   BasisPassageProblem,
   LostBasisChoice,
+  UntrackedAmendments,
+  UntrackedDifference,
 } from './basis/index.js';
 
 export { RESPONSE_STRENGTHS, selectionHeading, selectionMessage } from './offer/offer.js';
