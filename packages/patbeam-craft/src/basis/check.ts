@@ -128,7 +128,7 @@ export type BasisCheckResult =
       hasOcrText: boolean;
       language: BasisLanguage;
     }
-  | { ok: false; reason: BasisCheckRefusal; languages?: { claims: BasisLanguage; source: BasisLanguage } };
+  | { ok: false; reason: BasisCheckRefusal; languages?: { claims: BasisLanguage; source: BasisLanguage }; untracked?: UntrackedAmendments };
 
 function phraseText(paragraph: string, tokens: readonly Token[]): string {
   return paragraph.slice(tokens[0].start, tokens[tokens.length - 1].end).replace(/\s+/gu, ' ');
@@ -195,7 +195,6 @@ export function checkBasis(model: RedlineModel, source: BasisSource, choices: re
   if (source.sha256 !== source.markedSha256) return { ok: false, reason: 'source-changed' };
   const sourceText = source.text.kind === 'pdf' ? source.text.pages.map((page) => page.text).join('\n') : source.text.paragraphs.join('\n');
   if (!/\p{L}/u.test(sourceText)) return { ok: false, reason: 'source-has-no-text' };
-  if (model.changes.length === 0) return { ok: false, reason: 'no-tracked-changes' };
 
   const claimsLanguage = detectBasisLanguage(acceptedText(model));
   const sourceLanguage = detectBasisLanguage(sourceText);
@@ -206,6 +205,8 @@ export function checkBasis(model: RedlineModel, source: BasisSource, choices: re
 
   const index = indexFiled(source.text, language);
   const { items, uncompared, claims, originalClaims, originalClaimCount, renumbering } = readAmendments(model, language);
+  const untracked = findUntracked(originalClaims, originalClaimCount, index.filedClaims);
+  if (model.changes.length === 0) return { ok: false, reason: 'no-tracked-changes', untracked };
   const textOfClaim = claimWithParents(claims);
 
   const unnamedParts = (item: BasisAddition, match: Match) => {
@@ -279,7 +280,7 @@ export function checkBasis(model: RedlineModel, source: BasisSource, choices: re
     }),
     uncompared,
     lostChoices,
-    untracked: findUntracked(originalClaims, originalClaimCount, index.filedClaims),
+    untracked,
     ...(renumbering ? { renumbering } : {}),
     unreadSheets: index.unreadSheets,
     ...(index.laterClaimsSheet === undefined ? {} : { laterClaimsSheet: index.laterClaimsSheet }),

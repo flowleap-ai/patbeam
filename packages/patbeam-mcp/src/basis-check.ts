@@ -153,7 +153,10 @@ export async function checkBasisInMatter({ root, file }: { root: string; file: s
     { markedSha256: marked.sha256, ...source },
     newestChoices(choices.flatMap((choice) => (choice?.document === claims.relativePath ? [choice] : [])))
   );
-  if (!result.ok) throw new BasisReadError(result.reason, REFUSALS[result.reason]);
+  if (!result.ok) {
+    const note = result.untracked && untrackedNote(result.untracked);
+    throw new BasisReadError(result.reason, [REFUSALS[result.reason], ...(note ? [note] : [])].join(' '));
+  }
 
   const untracked = untrackedNote(result.untracked);
   const linkOf = ({ parts: [part] }: BasisPlace) =>

@@ -2,6 +2,24 @@ import type { Deleted, Inserted, ParagraphText } from './additions.js';
 
 export const CLAIM_LIST = '(?:\\d+(?:\\s*(?:,|-|–|to|or|and|bis|und|oder|à|et|ou)\\s*\\d+)*)';
 export const CLAIM_NUMBER_RE = /^\s*(?:(?:claim|anspruch|revendication)\s+)?(\d{1,3})\s*[.):](?=\s|$)/i;
+
+/** As `CLAIM_NUMBER_RE`, and also "4.The device". */
+const CLAIM_START_RE = /^\s*(?:(?:claim|anspruch|revendication)\s+)?(\d{1,3})\s*([.):])(?=\s|$|\p{L})\s*/iu;
+
+/**
+ * Finds the lines that start a claim. Each claim has the mark of the first one, so the steps "1)"
+ * and "2)" in claim "1." are not claims.
+ */
+export function claimStartReader(): (line: string) => { number: number; text: string } | undefined {
+  let mark: string | undefined;
+  return (line) => {
+    const start = CLAIM_START_RE.exec(line);
+    if (!start || (mark !== undefined && start[2] !== mark)) return undefined;
+    mark = start[2];
+    return { number: Number(start[1]), text: line.slice(start[0].length) };
+  };
+}
+
 const REFERENCE_RE = new RegExp(`(?<![\\p{L}\\p{M}])(?:claims?|anspruchs?|ansprüchen?|revendications?)\\s+(${CLAIM_LIST})(?!\\d)`, 'giu');
 const RANGE_RE = /^(?:-|–|to|bis|à)$/i;
 

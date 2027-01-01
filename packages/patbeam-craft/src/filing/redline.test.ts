@@ -138,7 +138,7 @@ describe('redlineBetween', () => {
     const result = checkBasis(between(docx(...CLAIMS), docx(...later)), source);
     if (!result.ok) throw new Error(result.reason);
     expect(result.items.map((item) => [item.result, item.claim, item.text])).toEqual([['same-words', 1, 'that is clamped in a recess']]);
-    expect(checkBasis(between(docx(...CLAIMS), docx(...CLAIMS)), source)).toEqual({ ok: false, reason: 'no-tracked-changes' });
+    expect(checkBasis(between(docx(...CLAIMS), docx(...CLAIMS)), source)).toMatchObject({ ok: false, reason: 'no-tracked-changes' });
   });
 
   it('changes nothing in a file with no difference', () => {

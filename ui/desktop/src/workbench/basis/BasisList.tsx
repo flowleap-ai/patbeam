@@ -434,6 +434,14 @@ export function BasisList({
       : state.status === 'done' &&
         !state.result.ok &&
         state.result.reason === 'no-tracked-changes');
+  const untracked =
+    state.status === 'done' &&
+    (state.result.ok || comparison?.status === 'done') &&
+    state.result.untracked;
+  const isSameAsVersion =
+    comparison?.status === 'done' && state.status === 'done' && !state.result.ok
+      ? state.result.reason === 'no-tracked-changes'
+      : false;
   const waitingChoices = basis.choices.filter(
     ({ document, sha256 }) => document === documentPath && sha256 === basis.source?.sha256
   ).length;
@@ -503,8 +511,15 @@ export function BasisList({
             <MarkButtons basis={basis} />
           </Message>
         )}
-        {state.status === 'done' && !state.result.ok && !waitsForVersion && (
+        {state.status === 'done' && !state.result.ok && !waitsForVersion && !isSameAsVersion && (
           <Refusal result={state.result} basis={basis} ocr={ocr} readWithOcr={readWithOcr} />
+        )}
+        {untracked && (
+          <UntrackedChanges
+            untracked={untracked}
+            hasVersion={comparison?.status === 'done'}
+            {...(onCompare ? { onCompare } : {})}
+          />
         )}
         {checked && result && (
           <>
@@ -529,11 +544,6 @@ export function BasisList({
                 {coverPageNote(result.coverSheet)}
               </p>
             )}
-            <UntrackedChanges
-              untracked={result.untracked}
-              hasVersion={comparison?.status === 'done'}
-              {...(onCompare ? { onCompare } : {})}
-            />
             <LostChoices
               choices={result.lostChoices}
               unreadSheets={unread}

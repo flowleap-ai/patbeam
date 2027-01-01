@@ -1,5 +1,6 @@
 import { extractReferenceNumerals } from '../citations/parseCitations.js';
 import { buildRedlineModel, type RedlineBlock } from '../ooxml/review.js';
+import { claimStartReader } from './renumbering.js';
 import { BARRIER, joinedSpellings, tokenize, type BasisLanguage, type Token } from './tokens.js';
 
 /** One page of the PDF as filed. `text` has a line feed at each line end, as `patbeam-mcp` builds it. */
@@ -72,6 +73,8 @@ interface IndexedPage {
   furniture: Set<number>;
   /** Offsets of the line numbers in the margin. */
   margin: Set<number>;
+  /** Two line numbers only. They are in the margin when other pages have line numbers too. */
+  possibleMargin?: number[];
   /** The printed line number by line index, where two margin numbers prove it. */
   lineNumbers: Map<number, number>;
 }
@@ -90,7 +93,7 @@ export interface SourceIndex {
   laterClaimsSheet?: number;
   hasOcr: boolean;
   /** The claims as filed, with no page numbers and running titles. Absent when no heading shows where they start. */
-  filedClaims?: { text: string; fromOcr: boolean };
+  filedClaims?: { claims: string[]; fromOcr: boolean; hasUnreadPage: boolean };
   /** The text of each page, or of each paragraph of a Word file, without the claims from after the filing. */
   filedPages: { sheet?: number; text: string }[];
   find(phrase: readonly Token[], limit?: number): Match[];
@@ -201,7 +204,10 @@ function findMarginNumbers(page: IndexedPage): void {
     if (Number(match[2]) !== (found.length + 1) * 5) return;
     found.push({ index, value: Number(match[2]), offset: line.start + match[1].length, isAlone: line.text.trim() === match[2] });
   });
-  if (found.length < 3) return;
+  if (found.length < 3) {
+    if (found.length === 2) page.possibleMargin = found.map(({ offset }) => offset);
+    return;
+  }
   for (const { offset } of found) page.margin.add(offset);
   for (let at = 1; at < found.length; at += 1) {
     const [above, below] = [found[at - 1], found[at]];
@@ -294,14 +300,34 @@ function filedClaimsOf(pages: readonly IndexedPage[], isInLaterClaims: (page: nu
   );
   const heading = lines.findIndex(({ line }, at) => CLAIMS_HEADING_RE.test(line.text) && FIRST_CLAIM_RE.test(lines[at + 1]?.line.text ?? ''));
   if (heading === -1) return undefined;
-  const claims = lines.slice(heading + 1).filter(({ line }) => !CLAIMS_HEADING_RE.test(line.text));
-  const end = claims.findIndex(({ line }) => PART_HEADING_RE.test(line.text));
-  const filed = end === -1 ? claims : claims.slice(0, end);
-  const withoutMargin = ({ page, line }: (typeof filed)[number]) => {
-    const margin = [...page.margin].find((offset) => offset >= line.start && offset < line.end);
-    return margin === undefined ? line.text : line.text.replace(/^\s*\d+/, '');
+  const claimLines = lines.slice(heading + 1).filter(({ line }) => !CLAIMS_HEADING_RE.test(line.text));
+  const end = claimLines.findIndex(({ line }) => PART_HEADING_RE.test(line.text));
+  const filed = end === -1 ? claimLines : claimLines.slice(0, end);
+  const hasMargins = pages.some(({ margin }) => margin.size > 0);
+  const textOf = ({ page, line }: (typeof filed)[number]) => {
+    const margin = [...page.margin, ...(hasMargins ? (page.possibleMargin ?? []) : [])].some((offset) => offset >= line.start && offset < line.end);
+    return margin ? line.text.replace(/^\s*\d+/, '') : line.text;
   };
-  return { text: filed.map(withoutMargin).join('\n'), fromOcr: filed.some(({ page }) => page.fromOcr) };
+
+  const claims: string[] = [];
+  const claimStart = claimStartReader();
+  let lastStart = 0;
+  filed.forEach((entry, at) => {
+    const text = textOf(entry);
+    const start = claimStart(text);
+    if (start?.number === claims.length + 1) {
+      claims.push(start.text);
+      lastStart = at;
+    } else if (claims.length > 0) claims[claims.length - 1] += `\n${text}`;
+  });
+  if (claims.length === 0) return undefined;
+
+  const lastEnd = filed.findIndex(({ line }, at) => at >= lastStart && /\.\s*$/.test(line.text));
+  const firstPage = pages.indexOf(lines[heading].page);
+  const lastPage = pages.indexOf(filed[lastEnd === -1 ? filed.length - 1 : lastEnd].page);
+  // With no full stop, the last claim can go on in the next page.
+  const claimPages = pages.slice(firstPage, lastPage + (lastEnd === -1 ? 2 : 1));
+  return { claims, fromOcr: filed.some(({ page }) => page.fromOcr), hasUnreadPage: claimPages.some((page) => page.sheet !== undefined && !hasOwnText(page)) };
 }
 
 export function indexSource(source: BasisSourceText, language: BasisLanguage): SourceIndex {

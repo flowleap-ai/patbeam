@@ -1,5 +1,5 @@
 import type { RedlineBlock, RedlineModel } from '../ooxml/review.js';
-import { CLAIM_LIST, CLAIM_NUMBER_RE, readRenumbering, type BasisRenumbering } from './renumbering.js';
+import { CLAIM_LIST, CLAIM_NUMBER_RE, claimStartReader, readRenumbering, type BasisRenumbering } from './renumbering.js';
 import { tokenize, toSuperscript, type BasisLanguage, type Token } from './tokens.js';
 
 /** The words on each side of an addition that are compared with it. */
@@ -109,7 +109,10 @@ const CLAIM_CONNECTOR_RE = new RegExp(
   'giu',
 );
 const LIST_CLAIM_NUMBER_RE = /^(?:(?:claim|anspruch|revendication)\s+)?(\d{1,3})\s*[.):]?$/i;
-const CLAIMS_HEADING_RE = /^\s*(?:(?:amended|new|geänderte|neue|nouvelles)\s+)?(?:(?:patent)?ansprüche|claims?|revendications?(?:\s+modifiées)?)\s*:?\s*$/i;
+const CLAIMS_HEADING_RE = /^\s*(?:(?:what|that which) is claimed(?: is)?|we claim|i claim|(?:(?:amended|new|geänderte|neue|nouvelles)\s+)?(?:(?:patent)?ansprüche|claims?|revendications?(?:\s+modifiées)?))\s*:?\s*$/i;
+const OTHER_PART_RE =
+  /^\s*(?:abstract|description|drawings|(?:list\s+of\s+)?reference\s+(?:signs|numerals|numbers)(?:\s+list)?|zusammenfassung|beschreibung|zeichnungen|(?:liste\s+der\s+)?bezugszeichen(?:liste)?|abrégé|dessins|(?:liste\s+des\s+)?(?:signes|numéros)\s+de\s+référence)\s*:?\s*$/i;
+const MIN_WORDS_BELOW_CLAIMS = 5;
 const CONJUNCTIONS = new Set(['and', 'or', 'und', 'oder', 'sowie', 'et', 'ou']);
 const COMMA = 1;
 const HARD = 2;
@@ -201,6 +204,18 @@ function withClosingBracket(tokens: readonly Token[], from: number, to: number):
   return open > 0 ? to + 1 : to;
 }
 
+/** Below the last claim, a date or a name is not claim text. All else can be an amendment. */
+function textOfLastClaim(claim: string, below: readonly string[]): string {
+  let isComplete = /\.\s*$/.test(claim);
+  return below
+    .filter((text) => {
+      const isClaimText = !isComplete || /\.\s*$|^\s*\p{Ll}/u.test(text) || text.trim().split(/\s+/).length >= MIN_WORDS_BELOW_CLAIMS;
+      isComplete = /\.\s*$/.test(text);
+      return isClaimText;
+    })
+    .join('');
+}
+
 /** Each addition and deletion of the tracked changes, in document order. */
 export function readAmendments(model: RedlineModel, language: BasisLanguage): Amendments {
   const paragraphs = paragraphsOf(model.blocks).map((block) => ({ block, ...readParagraph(block) }));
@@ -219,6 +234,9 @@ export function readAmendments(model: RedlineModel, language: BasisLanguage): Am
   const uncompared: BasisUncompared[] = [];
   const claims = new Map<number, string>();
   const originals: { claim: number | undefined; text: string }[] = [];
+  const claimStart = claimStartReader();
+  let belowLastClaim: string[] = [];
+  let isAfterClaims = false;
   let claim: number | undefined;
   let deletedClaim: number | undefined;
 
@@ -234,12 +252,20 @@ export function readAmendments(model: RedlineModel, language: BasisLanguage): Am
       else if (number) claim = Number(number[1]);
     }
     if (claim !== undefined) claims.set(claim, `${claims.get(claim) ?? ''}${text}\n`);
-    if (original.trim() && paragraphIndex >= heading) {
-      const isClaimStart = claimNumberOf({ block, text: original }) !== null;
+    if (originals.length > 0 && OTHER_PART_RE.test(original)) isAfterClaims = true;
+    if (original.trim() && paragraphIndex >= heading && !isAfterClaims && !CLAIMS_HEADING_RE.test(original)) {
+      const label = block.list?.label ?? '';
+      const isListClaim = block.list?.level === 0 && LIST_CLAIM_NUMBER_RE.test(label);
+      const withLabel = label ? `${isListClaim ? label.replace(/\d\s*$/, '$&.') : label} ${original}` : original;
+      const start = claimStart(withLabel);
       const last = originals.at(-1);
-      if (isClaimStart) originals.push({ claim: isDeleted ? undefined : claim, text: original.replace(CLAIM_NUMBER_RE, '') });
-      // A claim ends with a full stop. Text below the last claim, for example a date, is not in it.
-      else if (last && !/\.\s*$/.test(last.text)) last.text += `\n${original}`;
+      if (start) {
+        if (last) last.text += belowLastClaim.join('');
+        belowLastClaim = [];
+        const isDeletedInFull = isDeleted && deletedClaim !== undefined;
+        const now = !isDeleted && claimNumberOf(paragraph) ? claim : start.number;
+        originals.push({ claim: isDeletedInFull ? undefined : now, text: start.text });
+      } else if (last) belowLastClaim.push(`\n${withLabel}`);
     }
     const at = { ...(claim === undefined ? {} : { claim }), paraId: block.paraId };
 
@@ -318,6 +344,8 @@ export function readAmendments(model: RedlineModel, language: BasisLanguage): Am
       if (rangeText && !covered.has(range)) uncompared.push({ ...at, changeIds: range.changeIds, text: rangeText });
     }
   });
+  const last = originals.at(-1);
+  if (last) last.text += textOfLastClaim(last.text, belowLastClaim);
   const originalClaims = originals.flatMap(({ claim: number, text }) => (number === undefined ? [] : [{ claim: number, text }]));
   return { items, uncompared, ...(renumbering ? { renumbering } : {}), claims, originalClaims, originalClaimCount: originals.length };
 }

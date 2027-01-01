@@ -103,16 +103,14 @@ afterEach(() => {
 });
 
 describe('a Word file with tracked changes and others that are not tracked', () => {
-  const versions: HistoryVersion[] = [
-    {
-      id: 'first',
-      kind: 'saved',
-      label: 'Version first',
-      timestamp: Date.UTC(2026, 11, 20, 10),
-      actor: 'person',
-      sizeBytes: 1,
-    },
-  ];
+  const versions = ['now', 'first'].map((id): HistoryVersion => ({
+    id,
+    kind: 'saved',
+    label: `Version ${id}`,
+    timestamp: Date.UTC(2026, 11, 20, 10),
+    actor: 'person',
+    sizeBytes: 1,
+  }));
   const openWith = async (history?: BasisContextValue['history']) => {
     const basis = await makeBasis({
       files: {
@@ -127,7 +125,7 @@ describe('a Word file with tracked changes and others that are not tracked', () 
   it('shows what is not tracked, and compares with a version when the person asks', async () => {
     const list = await openWith({
       listFileHistory: async () => versions,
-      readFileVersion: async () => FILED,
+      readFileVersion: async (id) => (id === 'now' ? acceptAll(CLAIMS) : FILED),
     });
     const notice = await noticeIn(list);
     expect(notice).toHaveTextContent('This list is not complete');
@@ -142,6 +140,10 @@ describe('a Word file with tracked changes and others that are not tracked', () 
     fireEvent.change(select, { target: { value: 'first' } });
     expect(await screen.findByText(/changes since the version$/)).toBeInTheDocument();
     await waitFor(() => expect(rowsOf(list)).toHaveLength(2));
+
+    fireEvent.change(select, { target: { value: 'now' } });
+    expect(await within(list).findByText('The text is the same as in this version.')).toBeVisible();
+    expect(list).not.toHaveTextContent('no tracked changes');
 
     fireEvent.click(within(list).getByRole('button', { name: 'Show only tracked changes' }));
     await waitFor(() => expect(rowsOf(list)).toHaveLength(3));
@@ -211,7 +213,11 @@ describe('a Word file with no tracked changes', () => {
 
     await choose(list, 'now');
     expect(await within(list).findByText('The text is the same as in this version.')).toBeVisible();
-    expect(within(list).queryAllByRole('listitem')).toEqual([]);
+    const notice = await noticeIn(list);
+    expect(notice).toHaveTextContent('The version that you chose already has changes');
+    expect(notice).toHaveTextContent('wired');
+    expect(list).not.toHaveTextContent('nothing to check');
+    expect(rowsOf(list)).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Basis' }));
     expect(screen.getByText('No staged changes')).toBeInTheDocument();

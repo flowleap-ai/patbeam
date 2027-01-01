@@ -1,4 +1,3 @@
-import { CLAIM_NUMBER_RE } from './renumbering.js';
 import type { SourceIndex } from './source.js';
 
 /** A place where a claim is not as filed, and no tracked change shows it. */
@@ -20,16 +19,22 @@ export type UntrackedAmendments =
       /** Present when the document has fewer claims than the application, also with each tracked change rejected. */
       fewerClaims?: { filed: number; document: number };
     }
-  | { status: 'unknown'; reason: 'no-filed-claims' | 'filed-claims-from-ocr' | 'no-numbered-claims' };
+  | { status: 'unknown'; reason: 'no-filed-claims' | 'filed-claims-from-ocr' | 'filed-claims-have-unread-page' | 'no-numbered-claims' };
 
 /** A shorter part is in most claims by chance. */
 const MIN_PART_WORDS = 3;
 const CONTEXT_WORDS = 4;
+const MAX_LAST_CLAIM_ENDS = 8;
 const SIGN = String.raw`\d{1,4}\s?[a-z]?['’′]*`;
 const SIGNS_RE = new RegExp(String.raw`\(\s*${SIGN}(?:\s*[,;]\s*${SIGN})*\s*\)`, 'giu');
 
-/** Letters, numbers with their decimal mark and minus sign, and the signs that change a value. */
-const KEPT_RE = /[\p{L}\p{M}\p{N}%°<>≤≥±]|(?<=\d)[.,](?=\d)|(?<![\p{L}\p{N}].*)[-−–](?=\d)/gu;
+/** The letter of a step or of a part, for example "b)". Word can make it, so it is not always in the text. */
+const STEP_RE = /(?<=^|\s)\(?(?:[a-z]|[ivx]{1,4})\)(?=\s|$)/gu;
+/** A space here is a difference of the layout: "- 5", "10 - 20", "claims 1, 2". */
+const SPACE_IN_NUMBER_RE = /(?<=(?<!\p{L})[-−–‐‑]|\d[.,])\s+(?=\d)/gu;
+
+/** Letters, numbers, the signs of a formula and of a value, and the marks in a number. */
+const KEPT_RE = /[\p{L}\p{M}\p{N}%‰°/*]|(?![|−])\p{Sm}|(?<=\d)[.,:](?=\d)|(?<!\p{L})[-−–‐‑](?=\d)/gu;
 
 interface Word {
   raw: string;
@@ -37,10 +42,20 @@ interface Word {
   letters: string;
 }
 
+/** "MPa" and "mPa", "Mm" and "mm", or the variables "T" and "t" are not the same. */
+function hasOwnCase(letters: string, isAfterNumber: boolean): boolean {
+  return isAfterNumber || /.\p{Lu}/u.test(letters) || (/^\p{L}$/u.test(letters) && letters !== 'A');
+}
+
 function wordsOf(text: string): Word[] {
-  return (text.replace(SIGNS_RE, ' ').match(/\S+/g) ?? []).flatMap((raw) => {
-    const letters = (raw.normalize('NFKC').toLowerCase().match(KEPT_RE) ?? []).join('').replace(/[−–]/g, '-');
-    return letters ? [{ raw, letters }] : [];
+  let isAfterNumber = false;
+  const plain = text.replace(SIGNS_RE, ' ').replace(STEP_RE, ' ').replace(SPACE_IN_NUMBER_RE, '');
+  return (plain.match(/\S+/g) ?? []).flatMap((raw) => {
+    const kept = (raw.normalize('NFKC').match(KEPT_RE) ?? []).join('').replace(/[−–‐‑]/g, '-');
+    if (!kept) return [];
+    const letters = hasOwnCase(kept, isAfterNumber) ? kept : kept.toLowerCase();
+    isAfterNumber = /\d$/.test(raw);
+    return [{ raw, letters }];
   });
 }
 
@@ -48,17 +63,6 @@ const lettersOf = (words: readonly Word[]) => words.map(({ letters }) => letters
 
 /** Stands between two claims, so that a claim with its end cut off does not look complete. */
 const CLAIM_END: Word = { raw: '', letters: '|' };
-
-/** The text of each claim, in the order of their numbers. */
-function splitClaims(text: string): string[] {
-  const claims: string[] = [];
-  for (const line of text.split('\n')) {
-    const number = CLAIM_NUMBER_RE.exec(line);
-    if (number && Number(number[1]) === claims.length + 1) claims.push(line.slice(number[0].length));
-    else if (claims.length > 0) claims[claims.length - 1] += `\n${line}`;
-  }
-  return claims;
-}
 
 function differencesIn(words: readonly Word[], filed: string): UntrackedDifference[] {
   if (filed.includes(lettersOf(words))) return [];
@@ -98,11 +102,12 @@ export function untrackedNote(untracked: UntrackedAmendments): string | undefine
       'no-filed-claims': 'it did not find the claims in the application as filed',
       'filed-claims-from-ocr': 'the claims as filed are a scan',
       'no-numbered-claims': 'the document has no numbered claims',
+      'filed-claims-have-unread-page': 'a page of the claims as filed has no text',
     }[untracked.reason];
     return `Only tracked changes were checked. PatBeam cannot tell if there are others, because ${reason}.`;
   }
   const { claims, fewerClaims } = untracked;
-  const numbers = claims.map(({ claim }) => String(claim));
+  const numbers = [...new Set(claims.map(({ claim }) => String(claim)))];
   const names = numbers.length > 1 ? `Claims ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)} have` : `Claim ${numbers[0]} has`;
   const notes = [
     ...(claims.length > 0 ? [`${names} changes that are not tracked. They were not checked.`] : []),
@@ -116,10 +121,12 @@ export function findUntracked(originalClaims: readonly { claim: number; text: st
   if (!filedClaims) return { status: 'unknown', reason: 'no-filed-claims' };
   if (filedClaims.fromOcr) return { status: 'unknown', reason: 'filed-claims-from-ocr' };
   if (originalClaims.length === 0) return { status: 'unknown', reason: 'no-numbered-claims' };
-  const filedTexts = splitClaims(filedClaims.text);
-  // The drawings and the search report can follow the last claim, so it also counts up to its full stop.
-  const lastClaim = /^[\s\S]*?\.[ \t]*$/m.exec(filedTexts.at(-1) ?? '')?.[0];
-  const filed = lettersOf([CLAIM_END, ...[...filedTexts, lastClaim ?? ''].flatMap((text) => [...wordsOf(text), CLAIM_END])]);
+  if (filedClaims.hasUnreadPage) return { status: 'unknown', reason: 'filed-claims-have-unread-page' };
+  const filedTexts = filedClaims.claims;
+  // The drawings and the search report can follow the last claim, so it can end at each of its first full stops.
+  const lastText = filedTexts.at(-1) ?? '';
+  const lastClaims = [...lastText.matchAll(/\.[ \t]*$/gm)].slice(0, MAX_LAST_CLAIM_ENDS).map(({ index }) => lastText.slice(0, index + 1));
+  const filed = lettersOf([CLAIM_END, ...[...filedTexts, ...lastClaims].flatMap((text) => [...wordsOf(text), CLAIM_END])]);
   return {
     status: 'checked',
     claims: originalClaims.flatMap(({ claim, text }) => {
