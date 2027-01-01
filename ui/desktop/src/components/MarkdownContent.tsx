@@ -133,6 +133,17 @@ function rehypePerBlockDirection(): (tree: HastNode) => void {
   };
 }
 
+const MAX_UNBROKEN_TEXT_LENGTH = 32;
+
+function longTextAttribute(text: string) {
+  return text.length > MAX_UNBROKEN_TEXT_LENGTH ? { 'data-long-text': true } : {};
+}
+
+function longestWord(node: HastNode | undefined): string {
+  const words = node ? collectText(node).split(/\s+/) : [];
+  return words.reduce((longest, word) => (word.length > longest.length ? word : longest), '');
+}
+
 // Memoized CodeBlock component to prevent re-rendering when props haven't changed
 const CodeBlock = memo(function CodeBlock({
   language,
@@ -243,6 +254,7 @@ const MarkdownCode = memo(
       <code
         ref={ref}
         {...props}
+        {...longTextAttribute(codeContent)}
         dir="ltr"
         className="break-all bg-inline-code whitespace-pre-wrap font-mono"
       >
@@ -332,10 +344,11 @@ const MarkdownContent = memo(function MarkdownContent({
           rehypePerBlockDirection,
         ]}
         components={{
-          a: (props) => {
+          a: ({ node, ...props }) => {
             return (
               <a
                 {...props}
+                {...longTextAttribute(longestWord(node))}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => {
@@ -349,6 +362,11 @@ const MarkdownContent = memo(function MarkdownContent({
             );
           },
           code: MarkdownCode,
+          table: ({ node: _node, ...props }) => (
+            <div className="markdown-table-scroll">
+              <table {...props} />
+            </div>
+          ),
         }}
       >
         {processedContent}
