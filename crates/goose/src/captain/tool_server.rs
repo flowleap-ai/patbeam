@@ -4,17 +4,13 @@ use axum::extract::{Request, State};
 use axum::http::{header::AUTHORIZATION, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
+use axum::{routing::post, Extension, Json};
+use futures::future::BoxFuture;
 use oi_kit_acp::client::McpServer;
 use rand::{distr::Alphanumeric, RngExt};
-use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, InitializeResult, ListToolsResult,
-    PaginatedRequestParams,
-};
-use rmcp::service::RequestContext;
-use rmcp::transport::streamable_http_server::{
-    session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
-};
-use rmcp::{ErrorData, RoleServer, ServerHandler};
+use rmcp::model::{CallToolRequestParams, CallToolResult, ErrorCode, ProtocolVersion};
+use serde::Deserialize;
+use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 use subtle::ConstantTimeEq;
@@ -73,16 +69,9 @@ impl Drop for ToolServer {
 impl ToolServer {
     pub(super) async fn start(services: Weak<StateMachineServices>) -> std::io::Result<Self> {
         let keys = Keys::default();
-        let mut config = StreamableHttpServerConfig::default();
-        config.legacy_session_mode = false;
-        config.json_response = true;
-        let tools = StreamableHttpService::new(
-            move || Ok(Tools(services.clone())),
-            Arc::new(LocalSessionManager::default()),
-            config,
-        );
         let router = axum::Router::new()
-            .nest_service("/mcp", tools)
+            .route("/mcp", post(answer))
+            .with_state(services)
             .layer(from_fn_with_state(keys.clone(), admit));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let url = format!("http://{}/mcp", listener.local_addr()?);
@@ -122,39 +111,62 @@ async fn admit(State(keys): State<Keys>, mut request: Request, next: Next) -> Re
     }
 }
 
-struct Tools(Weak<StateMachineServices>);
+/// Boxed because a tool can start a chat, which can start this server.
+fn run(
+    services: Arc<StateMachineServices>,
+    captain_id: String,
+    tool: CallToolRequestParams,
+) -> BoxFuture<'static, CallToolResult> {
+    Box::pin(
+        async move { captain::call_tool(&services, &captain_id, &tool.name, tool.arguments).await },
+    )
+}
 
-impl ServerHandler for Tools {
-    fn get_info(&self) -> InitializeResult {
-        captain::server_info()
-    }
+#[derive(Deserialize)]
+struct Call {
+    /// Missing in a notification, which gets no answer.
+    id: Option<Value>,
+    method: String,
+    #[serde(default)]
+    params: Value,
+}
 
-    async fn list_tools(
-        &self,
-        _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
-    ) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(captain::tools()))
-    }
-
-    async fn call_tool(
-        &self,
-        request: CallToolRequestParams,
-        context: RequestContext<RoleServer>,
-    ) -> Result<CallToolResponse, ErrorData> {
-        let captain = context
-            .extensions
-            .get::<axum::http::request::Parts>()
-            .and_then(|parts| parts.extensions.get::<CaptainId>())
-            .ok_or_else(|| ErrorData::internal_error("no captain", None))?;
-        let services = self
-            .0
-            .upgrade()
-            .ok_or_else(|| ErrorData::internal_error("PatBeam is closing", None))?;
-        Ok(
-            captain::call_tool(&services, &captain.0, &request.name, request.arguments)
-                .await
-                .into(),
-        )
-    }
+/// The part of MCP that a server with nothing but tools needs. The library's own server
+/// would put the lean binary over its size budget.
+async fn answer(
+    State(services): State<Weak<StateMachineServices>>,
+    Extension(CaptainId(captain_id)): Extension<CaptainId>,
+    Json(call): Json<Call>,
+) -> Response {
+    let Some(id) = call.id else {
+        return StatusCode::ACCEPTED.into_response();
+    };
+    let result = match call.method.as_str() {
+        "initialize" => Ok(json!(
+            captain::server_info().with_protocol_version(ProtocolVersion::V_2025_06_18)
+        )),
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({ "tools": captain::tools() })),
+        "tools/call" => match (
+            serde_json::from_value::<CallToolRequestParams>(call.params),
+            services.upgrade(),
+        ) {
+            (Ok(tool), Some(services)) => Ok(json!(run(services, captain_id, tool).await)),
+            (Err(error), _) => Err((ErrorCode::INVALID_PARAMS, error.to_string())),
+            (_, None) => Err((ErrorCode::INTERNAL_ERROR, "PatBeam is closing".to_string())),
+        },
+        method => Err((
+            ErrorCode::METHOD_NOT_FOUND,
+            format!("Unknown method: {method}"),
+        )),
+    };
+    Json(match result {
+        Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+        Err((code, message)) => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": { "code": code.0, "message": message },
+        }),
+    })
+    .into_response()
 }
