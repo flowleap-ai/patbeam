@@ -7,6 +7,7 @@ import { useAutoSubmit } from '../../hooks/useAutoSubmit';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { useNavigation } from '../../hooks/useNavigation';
 import { isAcpRecovering, subscribeToAcpRecovery } from '../../acp/acpConnection';
+import { captainOf, useCaptains } from '../../acp/captains';
 import { acpGetLiveVoiceAvailability } from '../../acp/liveVoice';
 import type { LiveVoiceAvailabilityResponse_unstable } from '@aaif/goose-acp-client';
 import type { LiveVoiceController } from '../../liveVoice/useLiveVoice';
@@ -26,6 +27,7 @@ import LoadingGoose from '../../components/LoadingGoose';
 import { ScrollArea, type ScrollAreaHandle } from '../../components/ui/scroll-area';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../utils';
+import { CaptainBar } from '../captain';
 import { ResponseChatContext, type ResponseChatContextValue } from '../response';
 import { NeedsProviderCard } from './NeedsProviderCard';
 
@@ -40,6 +42,7 @@ export interface AgentChatSessionProps {
   noAutoSubmit?: boolean;
   liveVoice: LiveVoiceController;
   onSessionTitleChange?: (sessionId: string, title: string) => void;
+  onSelectChat?: (chatId: string) => void;
   onOpenDocument?: (filePath: string) => void;
   onOpenSourceChip?: (chip: SourceChip, options: { beside: boolean }) => void;
   onOpenView?: (
@@ -63,6 +66,7 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
   noAutoSubmit,
   liveVoice,
   onSessionTitleChange,
+  onSelectChat,
   onOpenDocument,
   onOpenSourceChip,
   onOpenView,
@@ -88,7 +92,7 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
   const {
     session,
     messages,
-    chatState,
+    chatState: promptState,
     progressMessage,
     handleSubmit,
     onSteerQueuedMessage,
@@ -106,6 +110,15 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
     sessionId,
     onStreamFinish,
   });
+
+  const captains = useCaptains();
+  const captain = captains.get(sessionId);
+  // A captain and its chats also work without a message from this window.
+  const worksInBackground =
+    promptState === ChatState.Idle &&
+    hasActiveRun &&
+    (captain !== undefined || captainOf(captains, sessionId) !== undefined);
+  const chatState = worksInBackground ? ChatState.Streaming : promptState;
 
   useEffect(() => subscribeToAcpRecovery(setAcpRecovering), []);
 
@@ -477,6 +490,12 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
         >
           Add to message
         </button>
+      )}
+
+      {captain && onSelectChat && (
+        <div className={isCentered ? 'mx-auto w-[calc(100%-1.5rem)] max-w-[736px]' : 'mx-3'}>
+          <CaptainBar captainId={sessionId} captain={captain} onOpenChat={onSelectChat} />
+        </div>
       )}
 
       <ChatInputCard

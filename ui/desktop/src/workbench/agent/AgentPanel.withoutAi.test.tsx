@@ -15,7 +15,9 @@ vi.mock('../../components/ChatInputCard', () => ({
   ChatInputCard: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('../../components/LoadingGoose', () => ({ default: () => null }));
-vi.mock('../../components/ConfigContext', () => ({ useConfig: () => ({ extensionsList: [] }) }));
+vi.mock('../../components/ConfigContext', () => ({
+  useConfig: () => ({ extensionsList: [], config: {} }),
+}));
 vi.mock('../../hooks/useNavigation', () => ({ useNavigation: () => () => undefined }));
 vi.mock('../../sessions', () => ({ createSession: vi.fn() }));
 vi.mock('../../acp/sessions', () => ({
@@ -36,7 +38,12 @@ async function renderPanel(missing: boolean) {
         job={{ id: 'j1', title: 'Reply', documents: [] } as unknown as Job}
         jobState={{ chats: [] }}
         matterFiles={[
-          { path: 'Claims.docx', name: 'Claims.docx', kind: 'docx', sizeBytes: 10 } as MatterFileEntry,
+          {
+            path: 'Claims.docx',
+            name: 'Claims.docx',
+            kind: 'docx',
+            sizeBytes: 10,
+          } as MatterFileEntry,
         ]}
         isSidePanel
         agentSide="left"

@@ -176,6 +176,69 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "एक्सटेंशन खोजें..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, one {# चैट काम कर रही है} other {# चैट काम कर रही हैं}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "कैप्टन इस काम में दूसरी चैट शुरू करता है और उनके नतीजे और सवाल आपके पास लाता है। वह खुद फ़ाइलें नहीं खोलता या बदलता।"
+  },
+  "captain.kind": {
+    "defaultMessage": "चैट का प्रकार"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "कैप्टन"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "चैट"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "आपकी ज़रूरत है"
+  },
+  "captain.new": {
+    "defaultMessage": "नया कैप्टन"
+  },
+  "captain.noService": {
+    "defaultMessage": "आपकी कोई भी AI सेवा दूसरी चैट का नेतृत्व नहीं कर सकती। API कुंजी, स्थानीय मॉडल, Claude Code, Codex, Copilot या Mistral Vibe कनेक्ट करें।"
+  },
+  "captain.openChat": {
+    "defaultMessage": "चैट खोलें"
+  },
+  "captain.service": {
+    "defaultMessage": "नेतृत्व करने वाली AI सेवा"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "ऐसी चैट शुरू करें जो दूसरी चैट का नेतृत्व करे: वह काम बाँटती है और नतीजे और सवाल आपके पास लाती है"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "कैप्टन सेटिंग बदली नहीं जा सकी"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "कैप्टन (बीटा)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "विफल"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "पूरा हुआ"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "बाधित"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "कतार में"
+  },
+  "captain.status.running": {
+    "defaultMessage": "काम जारी"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "रोका गया"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "सब रोकें"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "कैप्टन को रोका नहीं जा सका"
+  },
   "cardButtons.configure": {
     "defaultMessage": "कॉन्फ़िगर करें"
   },

@@ -1,6 +1,6 @@
 use super::*;
 use crate::agents::AgentEvent;
-use crate::captain::{Loading, RunClient};
+use crate::captain::{CaptainState, Loading, RunClient};
 
 impl AcpConnection {
     pub(super) fn receive_captain_runs(self: &Arc<Self>) {
@@ -8,6 +8,18 @@ impl AcpConnection {
         self.services
             .captains
             .connect(self.connection_id, Arc::downgrade(&client));
+    }
+
+    pub(super) async fn on_stop_captain(
+        &self,
+        req: StopCaptainRequest,
+    ) -> Result<EmptyResponse, agent_client_protocol::Error> {
+        self.services
+            .captains
+            .stop_all(&self.services, &req.session_id)
+            .await
+            .invalid_params_err()?;
+        Ok(EmptyResponse {})
     }
 
     pub(super) async fn join_captain_run(
@@ -96,6 +108,18 @@ impl RunClient for AcpConnection {
             AgentEvent::Usage(_) | AgentEvent::HistoryReplaced(_) => {
                 self.usage_changed(session_id).await
             }
+        }
+    }
+
+    fn captain_changed(&self, captain_id: &str, state: &CaptainState) {
+        if !self.supports_goose_custom_notifications() {
+            return;
+        }
+        if let Some(cx) = self.client_cx.get() {
+            let _ = cx.send_notification(GooseSessionNotification {
+                session_id: captain_id.to_string(),
+                update: GooseSessionUpdate::CaptainUpdate(state.into()),
+            });
         }
     }
 

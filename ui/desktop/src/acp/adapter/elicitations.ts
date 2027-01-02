@@ -1,4 +1,4 @@
-import type { Message } from '../../types/message';
+import type { ActionRequired, Message } from '../../types/message';
 import type { AcpElicitationRequest } from '../elicitationRequests';
 import {
   type AcpChatStateChange,
@@ -8,6 +8,21 @@ import {
 } from './shared';
 
 export type ElicitationStatus = 'submitted' | 'cancelled';
+
+export function elicitationContent(
+  request: AcpElicitationRequest
+): ActionRequired & { type: 'actionRequired' } {
+  return {
+    type: 'actionRequired',
+    data: {
+      actionType: 'elicitation',
+      id: request.id,
+      message: request.request.message,
+      requested_schema: request.request.requestedSchema,
+      requester: request.requester,
+    },
+  };
+}
 
 export function applyElicitationRequest(
   state: AdapterState,
@@ -21,18 +36,7 @@ export function applyElicitationRequest(
     id: request.id,
     role: 'assistant',
     created: Math.floor(Date.now() / 1000),
-    content: [
-      {
-        type: 'actionRequired',
-        data: {
-          actionType: 'elicitation',
-          id: request.id,
-          message: request.request.message,
-          requested_schema: request.request.requestedSchema,
-          requester: request.requester,
-        },
-      },
-    ],
+    content: [elicitationContent(request)],
     metadata: { ...DEFAULT_VISIBLE_MESSAGE_METADATA },
   });
 

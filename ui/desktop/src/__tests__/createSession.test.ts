@@ -47,7 +47,10 @@ vi.mock('../acp/capabilities', () => ({
   getAcpFeatureCapabilities: vi.fn(),
 }));
 
-const testRecipe = vi.hoisted(() => ({ title: 'Test recipe', description: 'Recipe used in tests' }));
+const testRecipe = vi.hoisted(() => ({
+  title: 'Test recipe',
+  description: 'Recipe used in tests',
+}));
 
 const testSession: Session = {
   id: 'session-1',
@@ -119,10 +122,23 @@ describe('createSession ACP session extensions', () => {
     });
 
     expect(mockedGetConfiguredGooseExtensions).toHaveBeenCalledOnce();
-    expect(mockedCreateAcpSession).toHaveBeenCalledWith('/tmp', [gooseExtension('developer')], {
-      recipeDeeplink: undefined,
-      recipeId: undefined,
-      recipeParameterScopeId: undefined,
+    expect(mockedCreateAcpSession).toHaveBeenCalledWith(
+      '/tmp',
+      [gooseExtension('developer')],
+      {
+        recipeDeeplink: undefined,
+        recipeId: undefined,
+        recipeParameterScopeId: undefined,
+      },
+      undefined
+    );
+  });
+
+  it('passes on that the new chat is a captain, and which service leads', async () => {
+    await createSession('/tmp', { extensionConfigs: [], captain: { provider: 'ollama' } });
+
+    expect(mockedCreateAcpSession).toHaveBeenCalledWith('/tmp', [], expect.anything(), {
+      provider: 'ollama',
     });
   });
 
@@ -133,11 +149,16 @@ describe('createSession ACP session extensions', () => {
     });
 
     expect(mockedGetConfiguredGooseExtensions).not.toHaveBeenCalled();
-    expect(mockedCreateAcpSession).toHaveBeenCalledWith('/tmp', [], {
-      recipeDeeplink: undefined,
-      recipeId: undefined,
-      recipeParameterScopeId: undefined,
-    });
+    expect(mockedCreateAcpSession).toHaveBeenCalledWith(
+      '/tmp',
+      [],
+      {
+        recipeDeeplink: undefined,
+        recipeId: undefined,
+        recipeParameterScopeId: undefined,
+      },
+      undefined
+    );
   });
 
   it('leaves the set unspecified when no configured extensions are enabled', async () => {
@@ -146,32 +167,47 @@ describe('createSession ACP session extensions', () => {
     });
 
     expect(mockedGetConfiguredGooseExtensions).not.toHaveBeenCalled();
-    expect(mockedCreateAcpSession).toHaveBeenCalledWith('/tmp', undefined, {
-      recipeDeeplink: undefined,
-      recipeId: undefined,
-      recipeParameterScopeId: undefined,
-    });
+    expect(mockedCreateAcpSession).toHaveBeenCalledWith(
+      '/tmp',
+      undefined,
+      {
+        recipeDeeplink: undefined,
+        recipeId: undefined,
+        recipeParameterScopeId: undefined,
+      },
+      undefined
+    );
   });
 
   it('leaves the set unspecified while the configured extensions are still loading', async () => {
     await createSession('/tmp', { allExtensions: [] });
 
-    expect(mockedCreateAcpSession).toHaveBeenCalledWith('/tmp', undefined, {
-      recipeDeeplink: undefined,
-      recipeId: undefined,
-      recipeParameterScopeId: undefined,
-    });
+    expect(mockedCreateAcpSession).toHaveBeenCalledWith(
+      '/tmp',
+      undefined,
+      {
+        recipeDeeplink: undefined,
+        recipeId: undefined,
+        recipeParameterScopeId: undefined,
+      },
+      undefined
+    );
   });
 
   it('scopes startup parameters to recipe deeplink session creation', async () => {
     await createSession('/tmp', { recipeDeeplink: 'goose://recipe?url=example' });
 
     expect(mockedBeginConfiguredRecipeParameterScope).toHaveBeenCalledOnce();
-    expect(mockedCreateAcpSession).toHaveBeenCalledWith('/tmp', undefined, {
-      recipeDeeplink: 'goose://recipe?url=example',
-      recipeId: undefined,
-      recipeParameterScopeId: 'scope-1',
-    });
+    expect(mockedCreateAcpSession).toHaveBeenCalledWith(
+      '/tmp',
+      undefined,
+      {
+        recipeDeeplink: 'goose://recipe?url=example',
+        recipeId: undefined,
+        recipeParameterScopeId: 'scope-1',
+      },
+      undefined
+    );
     expect(finishConfiguredRecipeParameterScope).toHaveBeenCalledOnce();
   });
 

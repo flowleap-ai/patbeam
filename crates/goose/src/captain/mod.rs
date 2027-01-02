@@ -10,7 +10,7 @@ mod tool_server;
 pub(crate) use agent_limits::{limits_for, AgentLimits};
 pub use run::RunClient;
 pub(crate) use service::Loading;
-pub(crate) use service::{ensure_can_lead, no_captain_on};
+pub(crate) use service::{can_lead, ensure_can_lead, no_captain_on};
 pub use service::{Captains, NewChat, Sent};
 pub(crate) use state::{is_hidden_in_wake, turn_is_hidden};
 pub use state::{CaptainChat, CaptainState, CaptainStatus, ChatStatus, Progress, Wake};

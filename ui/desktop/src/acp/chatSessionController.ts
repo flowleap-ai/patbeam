@@ -28,9 +28,11 @@ import {
   acpForkSession,
   acpLoadSession,
   acpNewSession,
+  acpStopCaptain,
   acpTruncateSessionConversation,
   isAcpSessionLoadInFlight,
   sessionInfoToSession,
+  type AcpCaptainOptions,
   type AcpRecipeOptions,
 } from './sessions';
 
@@ -52,7 +54,8 @@ export interface AcpChatSessionController {
   createSession(
     cwd: string,
     gooseExtensions: GooseExtension[] | undefined,
-    recipe?: AcpRecipeOptions
+    recipe?: AcpRecipeOptions,
+    captain?: AcpCaptainOptions
   ): Promise<Session>;
   loadSession(sessionId: string, options?: AcpLoadSessionOptions): Promise<void>;
   restoreSession(sessionId: string): Promise<void>;
@@ -62,6 +65,7 @@ export interface AcpChatSessionController {
     options: AcpSubmitMessageOptions
   ): Promise<void>;
   stop(sessionId: string): void;
+  stopCaptain(sessionId: string): Promise<void>;
   updateMessage(
     sessionId: string,
     messageId: string,
@@ -118,9 +122,15 @@ async function forkSessionWithEditedMessage(
 async function createSession(
   cwd: string,
   gooseExtensions: GooseExtension[] | undefined,
-  recipe?: AcpRecipeOptions
+  recipe?: AcpRecipeOptions,
+  captain?: AcpCaptainOptions
 ): Promise<Session> {
-  const { sessionId, sessionInfo, meta } = await acpNewSession(cwd, gooseExtensions, recipe);
+  const { sessionId, sessionInfo, meta } = await acpNewSession(
+    cwd,
+    gooseExtensions,
+    recipe,
+    captain
+  );
   const session = sessionInfoToSession(sessionInfo, meta);
 
   showExtensionLoadResults(meta.extensionResults);
@@ -231,11 +241,7 @@ function stop(sessionId: string): void {
 
   if (hasStoredAcpPrompt) {
     acpChatSessionActions.startPromptCancellation(sessionId, storedPromptAttemptId);
-    cancelAcpPermissionRequestsForSession(sessionId);
-    cancelAcpElicitationRequestsForSession(sessionId);
-    acpCancelPrompt(sessionId).catch((error) => {
-      console.warn('Failed to cancel ACP prompt:', error);
-    });
+    cancelRun(sessionId);
     return;
   }
 
@@ -244,7 +250,27 @@ function stop(sessionId: string): void {
     return;
   }
 
+  // No prompt of this window started the run, as with a captain's chats.
+  if (snapshot?.activeRunId) {
+    cancelRun(sessionId);
+  }
   acpChatSessionActions.setChatState(sessionId, ChatState.Idle);
+}
+
+async function stopCaptain(sessionId: string): Promise<void> {
+  const snapshot = acpChatSessionStore.getSnapshot(sessionId);
+  if (snapshot?.activePromptAttemptId || snapshot?.activeRunId) {
+    stop(sessionId);
+  }
+  await acpStopCaptain(sessionId);
+}
+
+function cancelRun(sessionId: string): void {
+  cancelAcpPermissionRequestsForSession(sessionId);
+  cancelAcpElicitationRequestsForSession(sessionId);
+  acpCancelPrompt(sessionId).catch((error) => {
+    console.warn('Failed to cancel ACP prompt:', error);
+  });
 }
 
 async function updateMessage(
@@ -339,5 +365,6 @@ export const acpChatSessionController: AcpChatSessionController = {
   restoreSession,
   submitMessage,
   stop,
+  stopCaptain,
   updateMessage,
 };

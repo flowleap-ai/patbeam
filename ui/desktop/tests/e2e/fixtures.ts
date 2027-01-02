@@ -6,6 +6,8 @@ import { promisify } from 'util';
 const execAsync = promisify(exec);
 
 type GooseTestFixtures = {
+  /** What to start the app with, for a test that brings its own settings. */
+  appLaunch: { env: Record<string, string>; args: string[] };
   goosePage: Page;
 };
 
@@ -27,9 +29,13 @@ type GooseTestFixtures = {
  *   });
  */
 export const test = base.extend<GooseTestFixtures>({
-  // Test-scoped fixture: launches a fresh Electron app for each test
-  goosePage: async ({ browserName }, providePage, testInfo) => {
+  appLaunch: async ({ browserName }, provide) => {
     void browserName;
+    await provide({ env: {}, args: [] });
+  },
+
+  // Test-scoped fixture: launches a fresh Electron app for each test
+  goosePage: async ({ appLaunch }, providePage, testInfo) => {
     console.log(`Launching fresh Electron app for test: ${testInfo.title}`);
 
     let appProcess: ChildProcess | null = null;
@@ -43,7 +49,7 @@ export const test = base.extend<GooseTestFixtures>({
 
       // Start the electron-forge process with Playwright remote debugging enabled
       // Use detached mode on Unix to create a process group we can kill together
-      appProcess = spawn('pnpm', ['run', 'start-gui'], {
+      appProcess = spawn('pnpm', ['run', 'start-gui', '--', ...appLaunch.args], {
         cwd: join(__dirname, '../..'),
         stdio: 'pipe',
         detached: process.platform !== 'win32',
@@ -55,6 +61,7 @@ export const test = base.extend<GooseTestFixtures>({
           ENABLE_PLAYWRIGHT: 'true',
           PLAYWRIGHT_DEBUG_PORT: debugPort.toString(), // Unique port per test for parallel execution
           RUST_LOG: 'info', // Enable info-level logging for goosed backend
+          ...appLaunch.env,
         }
       });
 
@@ -72,8 +79,8 @@ export const test = base.extend<GooseTestFixtures>({
       // Wait for the app to start and remote debugging to be available
       // Retry connection until it succeeds (app is ready) or timeout
       console.log(`Waiting for Electron app to start on port ${debugPort}...`);
-      const maxRetries = 100; // 100 retries * 100ms = 10 seconds max
-      const retryDelay = 100; // 100ms between retries
+      const maxRetries = 120; // 120 retries * 500ms = 60 seconds max, for a first build
+      const retryDelay = 500; // 500ms between retries
 
       for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {

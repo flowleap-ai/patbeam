@@ -1,5 +1,7 @@
 use crate::agents::{ExtensionLoadResult, StateMachineServices};
+use crate::captain::CaptainState;
 use crate::config::{Config, GooseMode};
+use crate::custom_notifications::CaptainUpdate;
 use crate::providers::inventory::{ProviderInventoryEntry, ProviderInventoryService};
 use crate::providers::maps_all_responses_efforts;
 use crate::session::session_manager::SessionUsageTotals;
@@ -48,6 +50,8 @@ struct SessionMeta<'a> {
     model_id: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     last_message_snippet: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    captain: Option<CaptainUpdate>,
 }
 
 impl<'a> From<&'a Session> for SessionMeta<'a> {
@@ -67,6 +71,7 @@ impl<'a> From<&'a Session> for SessionMeta<'a> {
                 .as_ref()
                 .map(|mc| mc.model_name.as_str()),
             last_message_snippet: session.last_message_snippet.as_deref(),
+            captain: CaptainState::of(session).as_ref().map(CaptainUpdate::from),
         }
     }
 }
@@ -601,6 +606,7 @@ mod tests {
             provider_type: crate::providers::base::ProviderType::Builtin,
             featured: false,
             acp: false,
+            can_be_captain: false,
             visible_in_setup: true,
             deprecated: false,
             replacement: None,

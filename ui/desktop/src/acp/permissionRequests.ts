@@ -4,6 +4,8 @@ import type {
 } from '@agentclientprotocol/sdk/unstable';
 import type { Permission } from '../types/permissions';
 import { acpChatSessionActions, acpPermissionUserInputRequestId } from './chatSessionStore';
+import { permissionContent } from './adapter/permissions';
+import { addOpenQuestion, removeOpenQuestion } from './openQuestions';
 import type { AcpPermissionRequest } from './permissionRequestTypes';
 
 interface PendingPermissionRequest {
@@ -18,17 +20,19 @@ export async function requestAcpPermission(
   request: RequestPermissionRequest
 ): Promise<RequestPermissionResponse> {
   const key = permissionRequestKey(request.sessionId, request.toolCall.toolCallId);
-  const previous = pendingRequests.get(key);
-  if (previous) {
-    previous.resolve(cancelledPermissionResponse());
-  }
 
   return new Promise<RequestPermissionResponse>((resolve) => {
     const permissionRequest: AcpPermissionRequest = {
       generation: globalThis.crypto.randomUUID(),
       request,
     };
+    // The server asks again when a chat is opened while its approval is open. The first
+    // request stays unanswered, because cancelling it would refuse the tool call.
     pendingRequests.set(key, { ...permissionRequest, resolve });
+    addOpenQuestion(key, {
+      sessionId: request.sessionId,
+      content: permissionContent(permissionRequest),
+    });
     acpChatSessionActions.applyPermissionRequest(permissionRequest);
   });
 }
@@ -46,6 +50,7 @@ export function resolveAcpPermissionRequest(
   }
 
   pendingRequests.delete(key);
+  removeOpenQuestion(key);
   acpChatSessionActions.resolveUserInputRequest(
     sessionId,
     acpPermissionUserInputRequestId(toolCallId)
@@ -58,6 +63,7 @@ export function cancelAcpPermissionRequestsForSession(sessionId: string): void {
   for (const [key, pending] of pendingRequests) {
     if (pending.request.sessionId === sessionId) {
       pendingRequests.delete(key);
+      removeOpenQuestion(key);
       acpChatSessionActions.cancelPermissionRequest(
         sessionId,
         pending.request.toolCall.toolCallId,

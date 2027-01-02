@@ -134,6 +134,14 @@ impl AcpConnection {
         self.on_steer_session(req).await
     }
 
+    #[custom_method(StopCaptainRequest)]
+    async fn dispatch_stop_captain(
+        &self,
+        req: StopCaptainRequest,
+    ) -> Result<EmptyResponse, agent_client_protocol::Error> {
+        self.on_stop_captain(req).await
+    }
+
     #[custom_method(LiveVoiceAvailabilityRequest)]
     async fn dispatch_live_voice_availability(
         &self,

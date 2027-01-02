@@ -176,6 +176,69 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "搜尋擴充功能…"
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, other {# 個聊天正在工作}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "隊長會在此工作中啟動其他聊天，並把它們的結果和問題帶給您。它自己不會開啟或變更檔案。"
+  },
+  "captain.kind": {
+    "defaultMessage": "聊天類型"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "隊長"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "聊天"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "需要您處理"
+  },
+  "captain.new": {
+    "defaultMessage": "新增隊長"
+  },
+  "captain.noService": {
+    "defaultMessage": "您的 AI 服務都無法帶領其他聊天。請連接 API 金鑰、本機模型、Claude Code, Codex, Copilot 或 Mistral Vibe。"
+  },
+  "captain.openChat": {
+    "defaultMessage": "開啟聊天"
+  },
+  "captain.service": {
+    "defaultMessage": "負責帶領的 AI 服務"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "啟動一個帶領其他聊天的聊天：它分配工作，並把結果和問題帶給您"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "無法變更隊長設定"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "隊長（測試版）"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "失敗"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "已完成"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "已中斷"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "排隊中"
+  },
+  "captain.status.running": {
+    "defaultMessage": "工作中"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "已停止"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "全部停止"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "無法停止隊長"
+  },
   "cardButtons.configure": {
     "defaultMessage": "設定"
   },

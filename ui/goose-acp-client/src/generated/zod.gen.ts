@@ -424,6 +424,13 @@ export const zSteerSessionResponse_unstable = z.object({
 });
 
 /**
+ * Stop a captain and every chat that it runs. The captain is not woken for the stopped chats.
+ */
+export const zStopCaptainRequest_unstable = z.object({
+    sessionId: z.string()
+});
+
+/**
  * Ask whether a new or existing chat can enter direct Live voice.
  */
 export const zLiveVoiceAvailabilityRequest_unstable = z.object({
@@ -701,6 +708,7 @@ export const zProviderInventoryEntryDto = z.object({
     providerType: z.string(),
     featured: z.boolean(),
     acp: z.boolean().optional().default(false),
+    canBeCaptain: z.boolean().optional().default(false),
     visibleInSetup: z.boolean(),
     deprecated: z.boolean(),
     replacement: z.string().nullish(),
@@ -2345,6 +2353,41 @@ export const zLiveVoiceInteractionEndedUpdate = z.object({
     outcome: zLiveVoiceInteractionOutcome
 });
 
+export const zCaptainChatStatusDto = z.enum([
+    'queued',
+    'running',
+    'finished',
+    'failed',
+    'stopped',
+    'interrupted'
+]);
+
+export const zCaptainChatDto = z.object({
+    sessionId: z.string(),
+    title: z.string(),
+    status: zCaptainChatStatusDto
+});
+
+export const zCaptainProgressDto = z.enum([
+    'working',
+    'waiting_for_user',
+    'done'
+]);
+
+export const zCaptainStatusDto = z.object({
+    progress: zCaptainProgressDto,
+    summary: z.string()
+});
+
+/**
+ * The chats that a captain runs, and what it says about the whole work. Sent in full after
+ * every change, and in `_meta.captain` of the captain's session info.
+ */
+export const zCaptainUpdate = z.object({
+    chats: z.array(zCaptainChatDto),
+    status: zCaptainStatusDto.nullish()
+});
+
 /**
  * Discriminated union of goose-specific session update payloads.
  * Variant tag matches ACP's convention (`sessionUpdate: "<snake_case>"`).
@@ -2357,7 +2400,8 @@ export const zGooseSessionUpdate = z.discriminatedUnion('sessionUpdate', [
     zSessionUsageUpdate.extend({ sessionUpdate: z.literal('usage_update') }),
     zStatusMessageUpdate.extend({ sessionUpdate: z.literal('status_message') }),
     zMessageUsageUpdate.extend({ sessionUpdate: z.literal('message_usage') }),
-    zLiveVoiceInteractionEndedUpdate.extend({ sessionUpdate: z.literal('live_voice_interaction_ended') })
+    zLiveVoiceInteractionEndedUpdate.extend({ sessionUpdate: z.literal('live_voice_interaction_ended') }),
+    zCaptainUpdate.extend({ sessionUpdate: z.literal('captain_update') })
 ]);
 
 /**
@@ -2415,6 +2459,7 @@ export const zExtRequest = z.object({
             zUpdateWorkingDirRequest_unstable,
             zSetSessionSystemPromptRequest_unstable,
             zSteerSessionRequest_unstable,
+            zStopCaptainRequest_unstable,
             zLiveVoiceAvailabilityRequest_unstable,
             zLiveVoiceStartRequest_unstable,
             zLiveVoiceStopRequest_unstable,

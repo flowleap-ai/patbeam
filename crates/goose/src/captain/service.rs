@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::Duration;
 
@@ -29,6 +30,7 @@ use crate::config::Config;
 use crate::conversation::message::Message;
 use crate::conversation::Conversation;
 use crate::model_config::resolve_provider_and_model_config;
+use crate::providers::provider_registry::ProviderEntry;
 use crate::session::{EnabledExtensionsState, ExtensionData, ExtensionState, Session, SessionType};
 
 const DEFAULT_CONCURRENT_CHATS: NonZeroUsize = NonZeroUsize::new(5).unwrap();
@@ -98,6 +100,9 @@ pub struct Captains {
     clients: Mutex<HashMap<u64, Weak<dyn RunClient>>>,
     services: OnceLock<Weak<StateMachineServices>>,
     tool_server: tokio::sync::OnceCell<ToolServer>,
+    /// Held to save a captain's state and tell the client, so that the client gets the
+    /// changes in the order in which they were saved.
+    announcements: tokio::sync::Mutex<()>,
 }
 
 impl Captains {
@@ -226,6 +231,28 @@ impl Captains {
         Ok(())
     }
 
+    /// Stops the captain and its chats for the user, and leaves the captain asleep.
+    pub(crate) async fn stop_all(
+        &self,
+        services: &Arc<StateMachineServices>,
+        captain_id: &str,
+    ) -> Result<()> {
+        let desk = self.open_desk(services, captain_id).await?;
+        state_of(services, captain_id).await?;
+        if let Some(turn) = services.runtime.runs.agent_cancel_token(captain_id) {
+            turn.cancel();
+        }
+        // A chat that the captain is just starting has its run once this lock is free.
+        let _rota = desk.rota.lock().await;
+        for view in self.runs().by_session.values() {
+            if view.captain_id == captain_id {
+                view.stopped_with_captain.store(true, Ordering::Relaxed);
+            }
+        }
+        self.stop_chats(captain_id);
+        Ok(())
+    }
+
     pub(crate) fn stop_chats(&self, captain_id: &str) {
         for view in self.runs().by_session.values() {
             if view.captain_id == captain_id {
@@ -300,6 +327,7 @@ impl Captains {
             }
         }
         if session.id == captain_id {
+            client.captain_changed(&captain_id, &state_of(services, &captain_id).await?);
             let chats = self
                 .runs()
                 .by_session
@@ -354,17 +382,7 @@ impl Captains {
         let client = if runs.loading.contains(&view.session_id) {
             None
         } else {
-            services
-                .runtime
-                .latest_connection(&view.session_id)
-                .or_else(|| services.runtime.latest_connection(&view.captain_id))
-                .and_then(|connection| {
-                    self.clients
-                        .lock()
-                        .expect("captain clients poisoned")
-                        .get(&connection)
-                        .cloned()
-                })
+            self.client_of(services, [&view.session_id, &view.captain_id])
         };
         let view = Arc::new(view.with_client(client));
         runs.by_session
@@ -373,6 +391,22 @@ impl Captains {
             services: Arc::clone(services),
             view,
         }
+    }
+
+    /// The client that has one of the sessions open, in this order.
+    fn client_of<'a>(
+        &self,
+        services: &StateMachineServices,
+        sessions: impl IntoIterator<Item = &'a String>,
+    ) -> Option<Weak<dyn RunClient>> {
+        let connection = sessions
+            .into_iter()
+            .find_map(|session_id| services.runtime.latest_connection(session_id))?;
+        self.clients
+            .lock()
+            .expect("captain clients poisoned")
+            .get(&connection)
+            .cloned()
     }
 
     async fn open_desk(
@@ -537,7 +571,12 @@ async fn work(services: &Arc<StateMachineServices>, desk: &Desk, guard: RunGuard
         (status, report, rota)
     };
     save(services, &desk.captain_id, |state| {
-        end_chat(state, &view.session_id, status, report)
+        end_chat(state, &view.session_id, status, report);
+        if view.stopped_with_captain.load(Ordering::Relaxed) {
+            if let Some(chat) = state.chat_mut(&view.session_id) {
+                chat.report = None;
+            }
+        }
     })
     .await;
     close_run(services, guard).await;
@@ -751,13 +790,22 @@ async fn update<R>(
     captain_id: &str,
     change: impl FnOnce(&mut CaptainState) -> R,
 ) -> Result<R> {
-    services
+    let captains = &services.captains;
+    let _announcement = captains.announcements.lock().await;
+    let (result, state) = services
         .session_manager
         .update_extension_state(captain_id, |state: &mut CaptainState| {
             state.claim(captain_id);
-            change(state)
+            (change(state), state.clone())
         })
-        .await
+        .await?;
+    let sessions = state.chats.iter().map(|chat| &chat.session_id);
+    let captain_id = captain_id.to_string();
+    let client = captains.client_of(services, std::iter::once(&captain_id).chain(sessions));
+    if let Some(client) = client.as_ref().and_then(Weak::upgrade) {
+        client.captain_changed(&captain_id, &state);
+    }
+    Ok(result)
 }
 
 /// For a captain that may have been deleted while its chat ran.
@@ -795,10 +843,14 @@ pub(crate) async fn ensure_can_lead(provider: &str) -> Result<()> {
         bail!("Captains are off. Turn them on with the setting {CAPTAINS_KEY}");
     }
     let entry = crate::providers::get_from_registry(provider).await?;
-    if entry.runs_own_tool_loop() && !can_be_limited(provider) {
+    if !can_lead(&entry) {
         return Err(no_captain_on(provider));
     }
     Ok(())
+}
+
+pub(crate) fn can_lead(service: &ProviderEntry) -> bool {
+    !service.runs_own_tool_loop() || can_be_limited(&service.metadata().name)
 }
 
 /// A service that brings tools of its own could read and change client files by itself.

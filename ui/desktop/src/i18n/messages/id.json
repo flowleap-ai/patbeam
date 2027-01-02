@@ -176,6 +176,69 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "cari ekstensi..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, other {# obrolan bekerja}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "Kapten memulai obrolan lain dalam pekerjaan ini dan membawakan hasil serta pertanyaannya kepada Anda. Kapten tidak membuka atau mengubah file sendiri."
+  },
+  "captain.kind": {
+    "defaultMessage": "Jenis obrolan"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Kapten"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Obrolan"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Menunggu Anda"
+  },
+  "captain.new": {
+    "defaultMessage": "Kapten baru"
+  },
+  "captain.noService": {
+    "defaultMessage": "Tidak ada layanan AI Anda yang dapat memimpin obrolan lain. Hubungkan kunci API, model lokal, Claude Code, Codex, Copilot, atau Mistral Vibe."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Buka obrolan"
+  },
+  "captain.service": {
+    "defaultMessage": "Layanan AI yang memimpin"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Mulai obrolan yang memimpin obrolan lain: membagi pekerjaan dan membawakan hasil serta pertanyaan"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "Tidak dapat mengubah setelan kapten"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Kapten (beta)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Gagal"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Selesai"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Terputus"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "Dalam antrean"
+  },
+  "captain.status.running": {
+    "defaultMessage": "Bekerja"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Dihentikan"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Hentikan semua"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "Tidak dapat menghentikan kapten"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Konfigurasi"
   },

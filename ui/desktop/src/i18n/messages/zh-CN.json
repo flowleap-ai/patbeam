@@ -176,6 +176,69 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "搜索扩展…"
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, other {# 个聊天正在工作}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "队长会在此工作中启动其他聊天，并把它们的结果和问题带给您。它自己不会打开或更改文件。"
+  },
+  "captain.kind": {
+    "defaultMessage": "聊天类型"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "队长"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "聊天"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "需要您处理"
+  },
+  "captain.new": {
+    "defaultMessage": "新建队长"
+  },
+  "captain.noService": {
+    "defaultMessage": "您的 AI 服务都无法带领其他聊天。请连接 API 密钥、本地模型、Claude Code, Codex, Copilot 或 Mistral Vibe。"
+  },
+  "captain.openChat": {
+    "defaultMessage": "打开聊天"
+  },
+  "captain.service": {
+    "defaultMessage": "负责带领的 AI 服务"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "启动一个带领其他聊天的聊天：它分配工作，并把结果和问题带给您"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "无法更改队长设置"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "队长（测试版）"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "失败"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "已完成"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "已中断"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "排队中"
+  },
+  "captain.status.running": {
+    "defaultMessage": "工作中"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "已停止"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "全部停止"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "无法停止队长"
+  },
   "cardButtons.configure": {
     "defaultMessage": "配置"
   },

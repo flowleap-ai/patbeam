@@ -126,17 +126,13 @@ describe('ACP permission requests', () => {
     });
   });
 
-  it('cancels an older duplicate request for the same session and tool call', async () => {
+  it('leaves the first request unanswered when the server asks again for the same tool call', async () => {
     const firstResponse = requestAcpPermission(permissionRequest('session-1', 'tool-1'));
     const firstGeneration = appliedGeneration();
     const secondResponse = requestAcpPermission(permissionRequest('session-1', 'tool-1'));
     const secondGeneration = appliedGeneration(1);
 
-    await expect(firstResponse).resolves.toEqual({
-      outcome: {
-        outcome: 'cancelled',
-      },
-    });
+    await expectStillPending(firstResponse);
     await expectStillPending(secondResponse);
     expect(firstGeneration).not.toBe(secondGeneration);
 
@@ -154,6 +150,7 @@ describe('ACP permission requests', () => {
         optionId: 'allow-once',
       },
     });
+    await expectStillPending(firstResponse);
   });
 
   it('fails closed when a legacy card has no permission generation', async () => {

@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Weak};
 
 use anyhow::Result;
@@ -8,7 +9,7 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::state::{is_from_user, is_hidden_in_wake};
+use super::state::{is_from_user, is_hidden_in_wake, CaptainState};
 use crate::agents::state_machine::pending_tool_confirmations;
 use crate::agents::{AgentEvent, SessionConfig, StateMachineServices};
 use crate::conversation::message::{
@@ -37,6 +38,8 @@ pub trait RunClient: Send + Sync {
     );
 
     async fn usage_changed(&self, session_id: &str);
+
+    fn captain_changed(&self, captain_id: &str, state: &CaptainState);
 }
 
 #[derive(Default)]
@@ -75,6 +78,8 @@ pub(crate) struct RunView {
     pub(super) captain_id: String,
     pub(super) run_id: String,
     pub(super) cancel: CancellationToken,
+    /// The user stopped the captain too, so it must not be woken for this chat.
+    pub(super) stopped_with_captain: AtomicBool,
     shown: Mutex<Shown>,
 }
 
@@ -85,6 +90,7 @@ impl RunView {
             captain_id: captain_id.to_string(),
             run_id: format!("run_{}", Uuid::new_v4()),
             cancel: CancellationToken::new(),
+            stopped_with_captain: Default::default(),
             shown: Default::default(),
         }
     }

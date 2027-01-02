@@ -51,6 +51,7 @@ function providerEntryToDetails(entry: ProviderInventoryEntryDto): ProviderDetai
     provider_type: entry.providerType as ProviderDetails['provider_type'],
     featured: entry.featured,
     uses_acp: entry.acp ?? false,
+    can_be_captain: entry.canBeCaptain ?? false,
     models: entry.models,
     metadata: {
       name: entry.providerId,

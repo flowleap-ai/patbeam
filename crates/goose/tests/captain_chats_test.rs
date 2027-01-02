@@ -12,6 +12,7 @@ use fixtures::{run_test, start_test_acp_server, TestAcpServer};
 use goose::captain::{CaptainState, ChatStatus, NewChat};
 use goose::config::GooseMode;
 use goose::conversation::message::Message;
+use goose::custom_notifications::CaptainChatStatusDto;
 use goose_test_support::TEST_MODEL;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -583,6 +584,55 @@ fn a_stopped_chat_and_a_waiting_one_report_too() {
         );
         assert_eq!(ai.requests(CLAIMS), 0);
         assert!(captains.stop_chat(&captain, &search).is_err());
+    });
+}
+
+#[test]
+fn stopping_everything_leaves_the_captain_asleep() {
+    run_test(async {
+        let ai = ScriptedAi::start(vec![
+            (
+                CAPTAIN,
+                vec![
+                    Reply::text("I started two chats."),
+                    Reply::text("Never sent.").held(),
+                ],
+            ),
+            (PRIOR_ART, vec![Reply::text("Never sent.").held()]),
+            (CLAIMS, vec![Reply::text("Never sent.").held()]),
+        ])
+        .await;
+        let data = tempfile::tempdir().unwrap();
+        let server = start_server(&ai, data.path(), GooseMode::Auto).await;
+        let window = AppWindow::open(&server).await;
+        let captain = window.new_captain(data.path()).await;
+        window.say(&captain, CAPTAIN).await;
+        start_chat(&server, &captain, PRIOR_ART).await;
+        start_chat(&server, &captain, CLAIMS).await;
+        ai.requested(PRIOR_ART, 1).await;
+        ai.requested(CLAIMS, 1).await;
+        let has = |status| {
+            let chats = window.captain(&captain).unwrap().chats;
+            chats.len() == 2 && chats.iter().all(|chat| chat.status == status)
+        };
+        eventually("both chats to be shown as running", || {
+            has(CaptainChatStatusDto::Running)
+        })
+        .await;
+
+        let asked = tokio::join!(window.say(&captain, "How far are you?"), async {
+            ai.requested(CAPTAIN, 2).await;
+            window.stop_captain(&captain).await;
+        });
+        assert_eq!(asked.0, StopReason::Cancelled);
+        eventually("both chats to be shown as stopped", || {
+            has(CaptainChatStatusDto::Stopped)
+        })
+        .await;
+        all_reported(&server, &captain).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(ai.requests(CAPTAIN), 2);
+        assert!(wakes(&server, &captain).await.is_empty());
     });
 }
 

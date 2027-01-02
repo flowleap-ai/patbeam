@@ -323,6 +323,9 @@ function createAcpChatSessionStoreInternal(): AcpChatSessionStoreInternal {
       entry.chatState = ChatState.Streaming;
       return notify(sessionId, entry);
     }
+    if (entry.activeRunId !== null && returnToBackgroundRun(entry)) {
+      return notify(sessionId, entry);
+    }
 
     return snapshotFromEntry(entry);
   };
@@ -688,6 +691,20 @@ function isEntryWorking(entry: StoreEntry): boolean {
   );
 }
 
+// A run that no prompt of this window started, such as one of a captain's chats, has the
+// chat idle while it works.
+function returnToBackgroundRun(entry: StoreEntry): boolean {
+  if (
+    entry.activePromptAttemptId !== null ||
+    entry.chatState !== ChatState.WaitingForUserInput ||
+    entry.pendingUserInputRequestIds.size > 0
+  ) {
+    return false;
+  }
+  entry.chatState = ChatState.Idle;
+  return true;
+}
+
 function applyChatStateChanges(entry: StoreEntry, changes: AcpChatStateChange[]): void {
   for (const change of changes) {
     switch (change.type) {
@@ -707,6 +724,10 @@ function applyChatStateChanges(entry: StoreEntry, changes: AcpChatStateChange[])
         }
         if (change.activeRunId !== undefined) {
           entry.activeRunId = change.activeRunId;
+          if (change.activeRunId === null && entry.activePromptAttemptId === null) {
+            entry.pendingUserInputRequestIds.clear();
+            returnToBackgroundRun(entry);
+          }
         }
         break;
       case 'localSteerConfirmed':

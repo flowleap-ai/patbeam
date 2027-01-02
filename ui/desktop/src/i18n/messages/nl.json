@@ -176,6 +176,69 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "zoek extensies..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, one {# chat aan het werk} other {# chats aan het werk}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "Een captain start andere chats in deze taak en brengt je hun resultaten en vragen. Hij opent of wijzigt zelf geen bestanden."
+  },
+  "captain.kind": {
+    "defaultMessage": "Soort chat"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Captain"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Chat"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Wacht op jou"
+  },
+  "captain.new": {
+    "defaultMessage": "Nieuwe captain"
+  },
+  "captain.noService": {
+    "defaultMessage": "Geen van je AI-diensten kan andere chats leiden. Verbind een API-sleutel, een lokaal model, Claude Code, Codex, Copilot of Mistral Vibe."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Chat openen"
+  },
+  "captain.service": {
+    "defaultMessage": "AI-dienst die leidt"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Start een chat die andere leidt: hij verdeelt het werk en brengt je de resultaten en vragen"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "Kan de instelling voor captains niet wijzigen"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Captains (bèta)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Mislukt"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Klaar"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Onderbroken"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "In wachtrij"
+  },
+  "captain.status.running": {
+    "defaultMessage": "Aan het werk"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Gestopt"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Alles stoppen"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "Kan de captain niet stoppen"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Instellen"
   },

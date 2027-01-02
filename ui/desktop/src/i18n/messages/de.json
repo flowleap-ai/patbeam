@@ -176,6 +176,69 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "Erweiterungen suchen..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, one {# Chat arbeitet} other {# Chats arbeiten}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "Ein Captain startet weitere Chats in diesem Auftrag und bringt Ihnen deren Ergebnisse und Fragen. Er öffnet oder ändert selbst keine Dateien."
+  },
+  "captain.kind": {
+    "defaultMessage": "Art des Chats"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Captain"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Chat"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Wartet auf Sie"
+  },
+  "captain.new": {
+    "defaultMessage": "Neuer Captain"
+  },
+  "captain.noService": {
+    "defaultMessage": "Keiner Ihrer KI-Dienste kann andere Chats führen. Verbinden Sie einen API-Schlüssel, ein lokales Modell, Claude Code, Codex, Copilot oder Mistral Vibe."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Chat öffnen"
+  },
+  "captain.service": {
+    "defaultMessage": "Führender KI-Dienst"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Starten Sie einen Chat, der andere führt: Er verteilt die Arbeit und bringt Ihnen Ergebnisse und Fragen"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "Die Captain-Einstellung konnte nicht geändert werden"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Captains (Beta)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Fehlgeschlagen"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Fertig"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Unterbrochen"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "In der Warteschlange"
+  },
+  "captain.status.running": {
+    "defaultMessage": "Arbeitet"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Gestoppt"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Alle stoppen"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "Der Captain konnte nicht gestoppt werden"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Konfigurieren"
   },

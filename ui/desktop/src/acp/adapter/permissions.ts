@@ -1,4 +1,5 @@
 import type { RequestPermissionRequest } from '@agentclientprotocol/sdk/unstable';
+import type { ActionRequired } from '../../types/message';
 import type { AcpPermissionRequest } from '../permissionRequestTypes';
 import {
   type AcpChatStateChange,
@@ -9,34 +10,37 @@ import {
   toolIdentity,
 } from './shared';
 
+export function permissionContent({
+  generation,
+  request,
+}: AcpPermissionRequest): ActionRequired & { type: 'actionRequired' } {
+  const toolCallId = request.toolCall.toolCallId;
+  const prompt = permissionPrompt(request);
+  return {
+    type: 'actionRequired',
+    data: {
+      actionType: 'toolConfirmation',
+      generation,
+      id: toolCallId,
+      toolName: toolIdentity(request.toolCall).toolName ?? request.toolCall.title ?? toolCallId,
+      arguments: rawInputToArguments(request.toolCall.rawInput),
+      ...(prompt ? { prompt } : {}),
+    },
+  };
+}
+
 export function applyPermissionRequest(
   state: AdapterState,
   permissionRequest: AcpPermissionRequest
 ): AcpChatStateChange[] {
-  const { generation, request } = permissionRequest;
-  const toolCallId = request.toolCall.toolCallId;
+  const toolCallId = permissionRequest.request.toolCall.toolCallId;
   removePermissionRequestFromState(state, toolCallId);
-
-  const identity = toolIdentity(request.toolCall);
-  const prompt = permissionPrompt(request);
 
   state.messages.push({
     id: `acp_permission_${toolCallId}`,
     role: 'assistant',
     created: Math.floor(Date.now() / 1000),
-    content: [
-      {
-        type: 'actionRequired',
-        data: {
-          actionType: 'toolConfirmation',
-          generation,
-          id: toolCallId,
-          toolName: identity.toolName ?? request.toolCall.title ?? toolCallId,
-          arguments: rawInputToArguments(request.toolCall.rawInput),
-          ...(prompt ? { prompt } : {}),
-        },
-      },
-    ],
+    content: [permissionContent(permissionRequest)],
     metadata: { ...DEFAULT_VISIBLE_MESSAGE_METADATA },
   });
 

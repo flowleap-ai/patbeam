@@ -1,0 +1,122 @@
+import { useMemo } from 'react';
+import { ShipWheel, Square } from 'lucide-react';
+import type { CaptainUpdate } from '@aaif/goose-acp-client';
+import { isWorking } from '../../acp/captains';
+import { acpChatSessionController } from '../../acp/chatSessionController';
+import { resolveAcpElicitationRequest } from '../../acp/elicitationRequests';
+import { formatAcpError } from '../../acp/errors';
+import { useOpenQuestions } from '../../acp/openQuestions';
+import ElicitationRequest from '../../components/ElicitationRequest';
+import ToolCallConfirmation from '../../components/ToolCallConfirmation';
+import { useIntl } from '../../i18n';
+import { toastError } from '../../toasts';
+import { captainMessages } from './messages';
+
+interface CaptainBarProps {
+  captainId: string;
+  captain: CaptainUpdate;
+  onOpenChat: (chatId: string) => void;
+}
+
+/** Above the composer of a captain: what its chats ask the user, and how the work stands. */
+export function CaptainBar({ captainId, captain, onOpenChat }: CaptainBarProps) {
+  const intl = useIntl();
+  const openQuestions = useOpenQuestions();
+  const questions = useMemo(
+    () =>
+      captain.chats
+        .filter(isWorking)
+        .flatMap((chat) =>
+          [...openQuestions]
+            .filter(([, question]) => question.sessionId === chat.sessionId)
+            .map(([key, question]) => ({ key, chat, content: question.content }))
+        ),
+    [captain.chats, openQuestions]
+  );
+  const working = captain.chats.filter(isWorking).length;
+  const summary = captain.status?.summary;
+
+  const stopAll = async () => {
+    try {
+      await acpChatSessionController.stopCaptain(captainId);
+    } catch (error) {
+      toastError({
+        title: intl.formatMessage(captainMessages.stopFailed),
+        msg: formatAcpError(error),
+      });
+    }
+  };
+
+  if (working === 0 && !summary) {
+    return null;
+  }
+
+  return (
+    <div className="mb-2 flex flex-col gap-2" data-testid="captain-bar">
+      {questions.length > 0 && (
+        <section
+          aria-label={intl.formatMessage(captainMessages.needsYou)}
+          className="max-h-[45vh] space-y-3 overflow-y-auto"
+          data-testid="captain-needs-you"
+        >
+          {questions.map(({ key, chat, content }) => (
+            <div key={key}>
+              <div className="mb-1 flex items-center gap-2 px-1 text-xs">
+                <span className="flex-none font-medium text-text-warning">
+                  {intl.formatMessage(captainMessages.needsYou)}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-text-secondary">{chat.title}</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenChat(chat.sessionId)}
+                  className="flex-none text-text-tertiary hover:text-text-primary hover:underline"
+                >
+                  {intl.formatMessage(captainMessages.openChat)}
+                </button>
+              </div>
+              {content.data.actionType === 'toolConfirmation' ? (
+                <ToolCallConfirmation
+                  sessionId={chat.sessionId}
+                  isClicked={false}
+                  actionRequiredContent={content}
+                />
+              ) : (
+                <ElicitationRequest
+                  isCancelledMessage={false}
+                  isClicked={false}
+                  actionRequiredContent={content}
+                  onSubmit={async (elicitationId, userData) =>
+                    resolveAcpElicitationRequest(chat.sessionId, elicitationId, userData)
+                  }
+                />
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      <div className="flex h-7 items-center gap-2 px-1 text-xs text-text-secondary">
+        <ShipWheel className="h-3.5 w-3.5 flex-none text-text-tertiary" />
+        <span role="status" className="min-w-0 flex-1 truncate" title={summary}>
+          {[
+            summary,
+            working > 0 && intl.formatMessage(captainMessages.chatsWorking, { count: working }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+        {working > 0 && (
+          <button
+            type="button"
+            onClick={() => void stopAll()}
+            className="flex h-6 flex-none items-center gap-1.5 rounded-md px-2 font-medium text-text-secondary transition-colors hover:bg-background-secondary hover:text-text-primary"
+            data-testid="captain-stop-all"
+          >
+            <Square className="h-2.5 w-2.5 fill-current" />
+            {intl.formatMessage(captainMessages.stopAll)}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

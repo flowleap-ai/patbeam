@@ -6,8 +6,9 @@ import {
   type NewSessionRequest,
   type SessionInfo,
 } from '@agentclientprotocol/sdk/unstable';
-import type { GooseExtension, SessionExportFormat } from '@aaif/goose-acp-client';
+import type { CaptainUpdate, GooseExtension, SessionExportFormat } from '@aaif/goose-acp-client';
 import { getAcpClient } from './acpConnection';
+import { setCaptainFromSessionInfo } from './captains';
 import type { ExtensionLoadResult } from '../types/extensions';
 import type { Session } from '../types/session';
 import type { Recipe } from '../recipe';
@@ -24,6 +25,7 @@ interface GooseSessionInfoMeta {
   userSetName?: boolean;
   hasRecipe?: boolean;
   lastMessageSnippet?: string;
+  captain?: CaptainUpdate;
 }
 
 export interface SessionListItem {
@@ -79,6 +81,13 @@ export function parseLoadMeta(response: LoadSessionResponse): LoadSessionMeta {
 
 function sessionInfoMeta(s: SessionInfo): GooseSessionInfoMeta {
   return (s._meta ?? {}) as GooseSessionInfoMeta;
+}
+
+function rememberCaptain(s: SessionInfo): void {
+  const { captain } = sessionInfoMeta(s);
+  if (captain) {
+    setCaptainFromSessionInfo(String(s.sessionId), captain);
+  }
 }
 
 export function sessionInfoToSession(s: SessionInfo, loadMeta: LoadSessionMeta = {}): Session {
@@ -174,12 +183,14 @@ export async function acpListRecentSessions(maxSessions: number): Promise<Sessio
   const response = await client.connection.agent.request(methods.agent.session.list, {
     _meta: { types: SESSION_LIST_TYPES },
   });
+  response.sessions.forEach(rememberCaptain);
   return response.sessions.slice(0, maxSessions).map(sessionInfoToListItem);
 }
 
 export async function acpGetSessionListItem(sessionId: string): Promise<SessionListItem> {
   const client = await getAcpClient();
   const response = await client.goose.sessionInfo_unstable({ sessionId });
+  rememberCaptain(response.session);
   return sessionInfoToListItem(response.session);
 }
 
@@ -236,6 +247,11 @@ export interface AcpRecipeOptions {
   scheduledJobId?: string;
 }
 
+export interface AcpCaptainOptions {
+  /** The AI service that leads, when it is not the one that new chats use. */
+  provider?: string;
+}
+
 /**
  * `gooseExtensions` is three-valued: `undefined` leaves the key out so the backend
  * uses the configured set, while `[]` asks for a session with no extensions. The
@@ -244,7 +260,8 @@ export interface AcpRecipeOptions {
 export async function acpNewSession(
   cwd: string,
   gooseExtensions: GooseExtension[] | undefined,
-  recipe?: AcpRecipeOptions
+  recipe?: AcpRecipeOptions,
+  captain?: AcpCaptainOptions
 ): Promise<AcpNewSessionResult> {
   const client = await getAcpClient();
   const meta: Record<string, unknown> = { client: 'goose-desktop' };
@@ -262,10 +279,17 @@ export async function acpNewSession(
   if (recipe?.scheduledJobId) {
     meta.scheduledJobId = recipe.scheduledJobId;
   }
+  if (captain) {
+    meta.captain = true;
+    if (captain.provider) {
+      meta.provider = captain.provider;
+    }
+  }
   const request: NewSessionRequest = { cwd, mcpServers: [], _meta: meta };
   const response = await client.connection.agent.request(methods.agent.session.new, request);
   const sessionId = String(response.sessionId);
   const sessionInfoResponse = await client.goose.sessionInfo_unstable({ sessionId });
+  rememberCaptain(sessionInfoResponse.session);
 
   return {
     sessionId,
@@ -282,6 +306,12 @@ export async function acpDeleteSession(sessionId: string): Promise<void> {
 export async function acpCloseSession(sessionId: string): Promise<void> {
   const client = await getAcpClient();
   await client.connection.agent.request(methods.agent.session.close, { sessionId });
+}
+
+/** Stops the captain and every chat that it runs. */
+export async function acpStopCaptain(sessionId: string): Promise<void> {
+  const client = await getAcpClient();
+  await client.goose.captainStop_unstable({ sessionId });
 }
 
 export async function acpRenameSession(sessionId: string, title: string): Promise<void> {
