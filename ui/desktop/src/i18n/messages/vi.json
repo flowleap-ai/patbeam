@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "Đội trưởng mới"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "Tiếp theo ({position}/{total})"
+  },
   "captain.noService": {
     "defaultMessage": "Không dịch vụ AI nào của bạn có thể dẫn dắt các cuộc trò chuyện khác. Hãy kết nối khóa API, mô hình cục bộ, Claude Code, Codex, Copilot hoặc Mistral Vibe."
   },

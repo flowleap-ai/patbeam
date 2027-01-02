@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ShipWheel, Square } from 'lucide-react';
 import type { CaptainUpdate } from '@aaif/goose-acp-client';
 import { isWorking } from '../../acp/captains';
@@ -33,6 +33,12 @@ export function CaptainBar({ captainId, captain, onOpenChat }: CaptainBarProps) 
         ),
     [captain.chats, openQuestions]
   );
+  const [shownKey, setShownKey] = useState<string>();
+  const shown = Math.max(
+    questions.findIndex(({ key }) => key === shownKey),
+    0
+  );
+  const question = questions[shown];
   const working = captain.chats.filter(isWorking).length;
   const summary = captain.status?.summary;
 
@@ -53,45 +59,56 @@ export function CaptainBar({ captainId, captain, onOpenChat }: CaptainBarProps) 
 
   return (
     <div className="mb-2 flex flex-col gap-2" data-testid="captain-bar">
-      {questions.length > 0 && (
+      {question && (
         <section
           aria-label={intl.formatMessage(captainMessages.needsYou)}
-          className="max-h-[45vh] space-y-3 overflow-y-auto"
           data-testid="captain-needs-you"
         >
-          {questions.map(({ key, chat, content }) => (
-            <div key={key}>
-              <div className="mb-1 flex items-center gap-2 px-1 text-xs">
-                <span className="flex-none font-medium text-text-warning">
-                  {intl.formatMessage(captainMessages.needsYou)}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-text-secondary">{chat.title}</span>
-                <button
-                  type="button"
-                  onClick={() => onOpenChat(chat.sessionId)}
-                  className="flex-none text-text-tertiary hover:text-text-primary hover:underline"
-                >
-                  {intl.formatMessage(captainMessages.openChat)}
-                </button>
-              </div>
-              {content.data.actionType === 'toolConfirmation' ? (
-                <ToolCallConfirmation
-                  sessionId={chat.sessionId}
-                  isClicked={false}
-                  actionRequiredContent={content}
-                />
-              ) : (
-                <ElicitationRequest
-                  isCancelledMessage={false}
-                  isClicked={false}
-                  actionRequiredContent={content}
-                  onSubmit={async (elicitationId, userData) =>
-                    resolveAcpElicitationRequest(chat.sessionId, elicitationId, userData)
-                  }
-                />
-              )}
-            </div>
-          ))}
+          <div className="mb-1 flex items-center gap-2 px-1 text-xs">
+            <span className="flex-none font-medium text-text-warning">
+              {intl.formatMessage(captainMessages.needsYou)}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-text-secondary">
+              {question.chat.title}
+            </span>
+            {questions.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setShownKey(questions[(shown + 1) % questions.length].key)}
+                className="flex-none text-text-tertiary hover:text-text-primary hover:underline"
+              >
+                {intl.formatMessage(captainMessages.nextQuestion, {
+                  position: shown + 1,
+                  total: questions.length,
+                })}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenChat(question.chat.sessionId)}
+              className="flex-none text-text-tertiary hover:text-text-primary hover:underline"
+            >
+              {intl.formatMessage(captainMessages.openChat)}
+            </button>
+          </div>
+          <div key={question.key} className="max-h-[35vh] overflow-y-auto">
+            {question.content.data.actionType === 'toolConfirmation' ? (
+              <ToolCallConfirmation
+                sessionId={question.chat.sessionId}
+                isClicked={false}
+                actionRequiredContent={question.content}
+              />
+            ) : (
+              <ElicitationRequest
+                isCancelledMessage={false}
+                isClicked={false}
+                actionRequiredContent={question.content}
+                onSubmit={async (elicitationId, userData) =>
+                  resolveAcpElicitationRequest(question.chat.sessionId, elicitationId, userData)
+                }
+              />
+            )}
+          </div>
         </section>
       )}
 

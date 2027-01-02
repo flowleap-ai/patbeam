@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "新しいキャプテン"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "次へ ({position}/{total})"
+  },
   "captain.noService": {
     "defaultMessage": "他のチャットを統率できる AI サービスがありません。API キー、ローカルモデル、Claude Code, Codex, Copilot、または Mistral Vibe を接続してください。"
   },

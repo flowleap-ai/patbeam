@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "새 캡틴"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "다음 ({position}/{total})"
+  },
   "captain.noService": {
     "defaultMessage": "다른 채팅을 이끌 수 있는 AI 서비스가 없습니다. API 키, 로컬 모델, Claude Code, Codex, Copilot 또는 Mistral Vibe를 연결하세요."
   },

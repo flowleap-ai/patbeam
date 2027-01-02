@@ -196,6 +196,13 @@ describe('ACP connection ownership', () => {
 
   it('stops reconnecting when the Goose backend has exited', async () => {
     const { getAcpClient, subscribeToAcpRecovery } = await import('../acpConnection');
+    const { getCaptains, setCaptain } = await import('../captains');
+    setCaptain('captain', {
+      chats: [
+        { sessionId: 'done', title: 'Done', status: 'finished' },
+        { sessionId: 'busy', title: 'Busy', status: 'running' },
+      ],
+    });
     const listener = vi.fn();
     subscribeToAcpRecovery(listener);
     await getAcpClient();
@@ -216,6 +223,11 @@ describe('ACP connection ownership', () => {
     await connection;
 
     expect(listener.mock.calls).toEqual([[true], [false]]);
+    expect(
+      getCaptains()
+        .get('captain')
+        ?.chats.map((chat) => chat.status)
+    ).toEqual(['finished', 'interrupted']);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(getAcpConnectionInfo).toHaveBeenCalledOnce();
   });

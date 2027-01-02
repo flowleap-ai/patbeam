@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "新建队长"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "下一个 ({position}/{total})"
+  },
   "captain.noService": {
     "defaultMessage": "您的 AI 服务都无法带领其他聊天。请连接 API 密钥、本地模型、Claude Code, Codex, Copilot 或 Mistral Vibe。"
   },

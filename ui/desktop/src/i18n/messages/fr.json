@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "Nouveau capitaine"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "Suivante ({position} sur {total})"
+  },
   "captain.noService": {
     "defaultMessage": "Aucun de vos services d’IA ne peut diriger d’autres discussions. Connectez une clé API, un modèle local, Claude Code, Codex, Copilot ou Mistral Vibe."
   },

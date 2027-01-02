@@ -34,16 +34,21 @@ async fn run() -> Result<()> {
     result
 }
 
+/// Loading a chat in an unoptimized build needs almost all of Tokio's default of 2 MiB,
+/// and a thread that runs out stops the whole process.
+const STACK_SIZE: usize = 8 * 1024 * 1024;
+
 fn main() -> Result<()> {
     #[cfg(windows)]
     enable_windows_vt_processing();
 
     let handle = std::thread::Builder::new()
         .name("goose-cli-main".to_string())
-        .stack_size(8 * 1024 * 1024)
+        .stack_size(STACK_SIZE)
         .spawn(|| {
             let runtime = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
+                .thread_stack_size(STACK_SIZE)
                 .build()
                 .expect("Failed to build Tokio runtime");
             runtime.block_on(run())

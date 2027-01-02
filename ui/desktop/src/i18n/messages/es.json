@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "Nuevo capitán"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "Siguiente ({position} de {total})"
+  },
   "captain.noService": {
     "defaultMessage": "Ninguno de sus servicios de IA puede dirigir otros chats. Conecte una clave de API, un modelo local, Claude Code, Codex, Copilot o Mistral Vibe."
   },

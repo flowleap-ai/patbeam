@@ -296,6 +296,20 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
     }
   }, [messages.length]);
 
+  // A card above the composer takes space from the messages, which hides the latest ones.
+  const captainBarRef = useCallback((element: HTMLDivElement | null) => {
+    if (!element) {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => {
+      if (scrollRef.current?.isFollowing) {
+        scrollRef.current.scrollToBottom();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     if (isActive && sessionId && chatState !== ChatState.LoadingConversation) {
       const timer = setTimeout(() => {
@@ -493,7 +507,10 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
       )}
 
       {captain && onSelectChat && (
-        <div className={isCentered ? 'mx-auto w-[calc(100%-1.5rem)] max-w-[736px]' : 'mx-3'}>
+        <div
+          ref={captainBarRef}
+          className={isCentered ? 'mx-auto w-[calc(100%-1.5rem)] max-w-[736px]' : 'mx-3'}
+        >
           <CaptainBar captainId={sessionId} captain={captain} onOpenChat={onSelectChat} />
         </div>
       )}

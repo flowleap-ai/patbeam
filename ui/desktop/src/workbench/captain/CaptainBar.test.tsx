@@ -38,6 +38,7 @@ function permission(sessionId: string): RequestPermissionRequest {
 
 afterEach(() => {
   cancelAcpPermissionRequestsForSession('amend');
+  cancelAcpPermissionRequestsForSession('search');
   cancelAcpPermissionRequestsForSession('unrelated');
 });
 
@@ -63,6 +64,30 @@ describe('CaptainBar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Allow Once' }));
     await expect(again).resolves.toEqual({ outcome: { outcome: 'selected', optionId: 'yes' } });
+  });
+
+  it('shows one question at a time, and the next one on request or once it is answered', async () => {
+    const captain: CaptainUpdate = {
+      chats: [
+        { sessionId: 'amend', title: 'Amend claim 1', status: 'running' },
+        { sessionId: 'search', title: 'Compare with D1', status: 'running' },
+      ],
+    };
+    const amend = requestAcpPermission(permission('amend'));
+    void requestAcpPermission(permission('search'));
+    render(<CaptainBar captainId="captain" captain={captain} onOpenChat={vi.fn()} />);
+
+    const needsYou = screen.getByTestId('captain-needs-you');
+    expect(needsYou).toHaveTextContent('Amend claim 1');
+    expect(needsYou).not.toHaveTextContent('Compare with D1');
+    fireEvent.click(screen.getByRole('button', { name: 'Next (1 of 2)' }));
+    expect(needsYou).toHaveTextContent('Compare with D1');
+    fireEvent.click(screen.getByRole('button', { name: 'Next (2 of 2)' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow Once' }));
+    await expect(amend).resolves.toEqual({ outcome: { outcome: 'selected', optionId: 'yes' } });
+    expect(screen.getByTestId('captain-needs-you')).toHaveTextContent('Compare with D1');
+    expect(screen.queryByRole('button', { name: /Next/ })).not.toBeInTheDocument();
   });
 
   it('leaves out the questions of chats it does not lead', () => {

@@ -136,10 +136,7 @@ const appendErrorTail = (target: string[], lines: string[], maxLines = 100): voi
 const CERT_FINGERPRINT_PREFIX = 'GOOSED_CERT_FINGERPRINT=';
 const TLS_FINGERPRINT_TIMEOUT_MS = 5000;
 
-const fetchStatus = async (
-  statusUrl: string,
-  readinessFetch: ReadinessFetch
-): Promise<boolean> => {
+const fetchStatus = async (statusUrl: string, readinessFetch: ReadinessFetch): Promise<boolean> => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 1000);
 
@@ -288,7 +285,7 @@ const withStartupDiagnosticsPath = (
 
 const buildGooseServeEnv = (
   serverSecret: string,
-  binaryPath: string,
+  binDirs: string[],
   additionalEnv: Record<string, string | undefined>,
   loginShellPath?: string | null
 ): Record<string, string | undefined> => {
@@ -301,9 +298,7 @@ const buildGooseServeEnv = (
     HOME: homeDir,
     // The bundled goose and node/npx/uvx launchers are only a fallback; whatever
     // the user has installed wins.
-    [pathKey]: [loginShellPath, currentPath, path.dirname(binaryPath)]
-      .filter(Boolean)
-      .join(path.delimiter),
+    [pathKey]: [loginShellPath, currentPath, ...binDirs].filter(Boolean).join(path.delimiter),
   };
 
   if (process.platform === 'win32') {
@@ -391,8 +386,13 @@ export const startGooseServe = async ({
     });
   }
 
+  // A development build of goose is not beside the launchers, such as patbeam-mcp.
+  const binDirs = [
+    path.dirname(goosePath),
+    ...(isPackaged ? [] : [path.join(process.cwd(), 'src', 'bin')]),
+  ];
   const spawnOptions = {
-    env: buildGooseServeEnv(secretKey, goosePath, additionalEnv, loginShellPath),
+    env: buildGooseServeEnv(secretKey, binDirs, additionalEnv, loginShellPath),
     cwd: workingDir,
     windowsHide: true,
     shell: false as const,

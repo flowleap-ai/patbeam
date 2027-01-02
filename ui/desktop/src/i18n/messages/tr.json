@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "Yeni kaptan"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "Sonraki ({position}/{total})"
+  },
   "captain.noService": {
     "defaultMessage": "Yapay zekâ hizmetlerinizin hiçbiri diğer sohbetleri yönetemez. Bir API anahtarı, yerel model, Claude Code, Codex, Copilot veya Mistral Vibe bağlayın."
   },

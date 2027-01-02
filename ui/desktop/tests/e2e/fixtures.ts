@@ -1,13 +1,15 @@
-import { test as base, Page, Browser, chromium } from '@playwright/test';
+import { test as base, Page, Browser, chromium, type TestInfo } from '@playwright/test';
 import { exec, spawn, ChildProcess } from 'child_process';
 import { join } from 'path';
 import { promisify } from 'util';
 
 const execAsync = promisify(exec);
 
+type AppLaunch = { env: Record<string, string>; args: string[] };
+
 type GooseTestFixtures = {
   /** What to start the app with, for a test that brings its own settings. */
-  appLaunch: { env: Record<string, string>; args: string[] };
+  appLaunch: AppLaunch;
   goosePage: Page;
 };
 
@@ -36,150 +38,159 @@ export const test = base.extend<GooseTestFixtures>({
 
   // Test-scoped fixture: launches a fresh Electron app for each test
   goosePage: async ({ appLaunch }, providePage, testInfo) => {
-    console.log(`Launching fresh Electron app for test: ${testInfo.title}`);
+    await runApp(appLaunch, testInfo, providePage);
+  },
+});
 
-    let appProcess: ChildProcess | null = null;
-    let browser: Browser | null = null;
+/** Starts the app, gives its window to `providePage`, and stops the app after that. */
+export async function runApp(
+  appLaunch: AppLaunch,
+  testInfo: TestInfo,
+  providePage: (page: Page) => Promise<void>
+): Promise<void> {
+  console.log(`Launching fresh Electron app for test: ${testInfo.title}`);
 
-    try {
-      // Assign a unique debug port for this test to enable parallel execution
-      // Base port 9222, offset by worker index * 100 + parallel slot
-      const debugPort = 9222 + (testInfo.parallelIndex * 10);
-      console.log(`Using debug port ${debugPort} for parallel test execution`);
+  let appProcess: ChildProcess | null = null;
+  let browser: Browser | null = null;
 
-      // Start the electron-forge process with Playwright remote debugging enabled
-      // Use detached mode on Unix to create a process group we can kill together
-      appProcess = spawn('pnpm', ['run', 'start-gui', '--', ...appLaunch.args], {
-        cwd: join(__dirname, '../..'),
-        stdio: 'pipe',
-        detached: process.platform !== 'win32',
-        env: {
-          ...process.env,
-          ELECTRON_IS_DEV: '1',
-          NODE_ENV: 'development',
-          GOOSE_ALLOWLIST_BYPASS: 'true',
-          ENABLE_PLAYWRIGHT: 'true',
-          PLAYWRIGHT_DEBUG_PORT: debugPort.toString(), // Unique port per test for parallel execution
-          RUST_LOG: 'info', // Enable info-level logging for goosed backend
-          ...appLaunch.env,
-        }
+  try {
+    // Assign a unique debug port for this test to enable parallel execution
+    // Base port 9222, offset by worker index * 100 + parallel slot
+    const debugPort = 9222 + (testInfo.parallelIndex * 10);
+    console.log(`Using debug port ${debugPort} for parallel test execution`);
+
+    // Start the electron-forge process with Playwright remote debugging enabled
+    // Use detached mode on Unix to create a process group we can kill together
+    appProcess = spawn('pnpm', ['run', 'start-gui', '--', ...appLaunch.args], {
+      cwd: join(__dirname, '../..'),
+      stdio: 'pipe',
+      detached: process.platform !== 'win32',
+      env: {
+        ...process.env,
+        ELECTRON_IS_DEV: '1',
+        NODE_ENV: 'development',
+        GOOSE_ALLOWLIST_BYPASS: 'true',
+        ENABLE_PLAYWRIGHT: 'true',
+        PLAYWRIGHT_DEBUG_PORT: debugPort.toString(), // Unique port per test for parallel execution
+        RUST_LOG: 'info', // Enable info-level logging for goosed backend
+        ...appLaunch.env,
+      }
+    });
+
+    // Log process output for debugging
+    if (process.env.DEBUG_TESTS) {
+      appProcess.stdout?.on('data', (data) => {
+        console.log('App stdout:', data.toString());
       });
 
-      // Log process output for debugging
-      if (process.env.DEBUG_TESTS) {
-        appProcess.stdout?.on('data', (data) => {
-          console.log('App stdout:', data.toString());
-        });
+      appProcess.stderr?.on('data', (data) => {
+        console.log('App stderr:', data.toString());
+      });
+    }
 
-        appProcess.stderr?.on('data', (data) => {
-          console.log('App stderr:', data.toString());
-        });
-      }
+    // Wait for the app to start and remote debugging to be available
+    // Retry connection until it succeeds (app is ready) or timeout
+    console.log(`Waiting for Electron app to start on port ${debugPort}...`);
+    const maxRetries = 120; // 120 retries * 500ms = 60 seconds max, for a first build
+    const retryDelay = 500; // 500ms between retries
 
-      // Wait for the app to start and remote debugging to be available
-      // Retry connection until it succeeds (app is ready) or timeout
-      console.log(`Waiting for Electron app to start on port ${debugPort}...`);
-      const maxRetries = 120; // 120 retries * 500ms = 60 seconds max, for a first build
-      const retryDelay = 500; // 500ms between retries
-
-      for (let attempt = 1; attempt <= maxRetries; attempt++) {
-        try {
-          browser = await chromium.connectOverCDP(`http://127.0.0.1:${debugPort}`);
-          console.log(`Connected to Electron app on attempt ${attempt} (~${(attempt * retryDelay) / 1000}s)`);
-          break;
-        } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : String(error);
-          if (attempt === maxRetries) {
-            throw new Error(`Failed to connect to Electron app after ${maxRetries} attempts (${(maxRetries * retryDelay) / 1000}s). Last error: ${errorMessage}`);
-          }
-          // Wait before next retry
-          await new Promise(resolve => setTimeout(resolve, retryDelay));
-        }
-      }
-
-      if (!browser) {
-        throw new Error('Browser connection failed unexpectedly');
-      }
-
-      // Wait for Electron to create its first window after the CDP endpoint is up.
-      let page: Page | null = null;
-      for (let attempt = 1; attempt <= 100; attempt++) {
-        const contexts = browser.contexts();
-        page = contexts.flatMap((context) => context.pages())[0] ?? null;
-        if (page) {
-          break;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-
-      if (!page) {
-        throw new Error('No windows/pages found');
-      }
-
-      // Wait for page to be ready
-      await page.waitForLoadState('domcontentloaded');
-
-      // Try to wait for networkidle
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        await page.waitForLoadState('networkidle', { timeout: 10000 });
-      } catch {
-        console.log('NetworkIdle timeout (likely due to MCP activity), continuing...');
+        browser = await chromium.connectOverCDP(`http://127.0.0.1:${debugPort}`);
+        console.log(`Connected to Electron app on attempt ${attempt} (~${(attempt * retryDelay) / 1000}s)`);
+        break;
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        if (attempt === maxRetries) {
+          throw new Error(`Failed to connect to Electron app after ${maxRetries} attempts (${(maxRetries * retryDelay) / 1000}s). Last error: ${errorMessage}`);
+        }
+        // Wait before next retry
+        await new Promise(resolve => setTimeout(resolve, retryDelay));
       }
+    }
 
-      // Wait for React app to be ready
-      await page.waitForFunction(() => {
-        const root = document.getElementById('root');
-        return root && root.children.length > 0;
-      }, { timeout: 30000 });
+    if (!browser) {
+      throw new Error('Browser connection failed unexpectedly');
+    }
 
-      console.log('App ready, starting test...');
-
-      // Provide the page to the test
-      await providePage(page);
-
-    } finally {
-      console.log('Cleaning up Electron app for this test...');
-
-      // Close the CDP connection
-      if (browser) {
-        await browser.close().catch(console.error);
+    // Wait for Electron to create its first window after the CDP endpoint is up.
+    let page: Page | null = null;
+    for (let attempt = 1; attempt <= 100; attempt++) {
+      const contexts = browser.contexts();
+      page = contexts.flatMap((context) => context.pages())[0] ?? null;
+      if (page) {
+        break;
       }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
 
-      // Kill the npm process tree
-      if (appProcess && appProcess.pid) {
-        try {
-          if (process.platform === 'win32') {
-            // On Windows, kill the entire process tree
-            await execAsync(`taskkill /F /T /PID ${appProcess.pid}`);
-          } else {
-            // On Unix, kill the entire process group
-            try {
-              // First try SIGTERM for graceful shutdown
-              process.kill(-appProcess.pid, 'SIGTERM');
-              await new Promise(resolve => setTimeout(resolve, 2000));
-            } catch {
-              // Process might already be dead
-            }
-            // Then SIGKILL if still running
-            try {
-              process.kill(-appProcess.pid, 'SIGKILL');
-            } catch {
-              // Process already exited
-            }
+    if (!page) {
+      throw new Error('No windows/pages found');
+    }
+
+    // Wait for page to be ready
+    await page.waitForLoadState('domcontentloaded');
+
+    // Try to wait for networkidle
+    try {
+      await page.waitForLoadState('networkidle', { timeout: 10000 });
+    } catch {
+      console.log('NetworkIdle timeout (likely due to MCP activity), continuing...');
+    }
+
+    // Wait for React app to be ready
+    await page.waitForFunction(() => {
+      const root = document.getElementById('root');
+      return root && root.children.length > 0;
+    }, { timeout: 30000 });
+
+    console.log('App ready, starting test...');
+
+    // Provide the page to the test
+    await providePage(page);
+
+  } finally {
+    console.log('Cleaning up Electron app for this test...');
+
+    // Close the CDP connection
+    if (browser) {
+      await browser.close().catch(console.error);
+    }
+
+    // Kill the npm process tree
+    if (appProcess && appProcess.pid) {
+      try {
+        if (process.platform === 'win32') {
+          // On Windows, kill the entire process tree
+          await execAsync(`taskkill /F /T /PID ${appProcess.pid}`);
+        } else {
+          // On Unix, kill the entire process group
+          try {
+            // First try SIGTERM for graceful shutdown
+            process.kill(-appProcess.pid, 'SIGTERM');
+            await new Promise(resolve => setTimeout(resolve, 2000));
+          } catch {
+            // Process might already be dead
           }
-          console.log('Cleaned up app process');
-        } catch (error) {
-          if (
-            error instanceof Error &&
-            !('code' in error && error.code === 'ESRCH') &&
-            !error.message.includes('No such process')
-          ) {
-            console.error('Error killing app process:', error);
+          // Then SIGKILL if still running
+          try {
+            process.kill(-appProcess.pid, 'SIGKILL');
+          } catch {
+            // Process already exited
           }
+        }
+        console.log('Cleaned up app process');
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          !('code' in error && error.code === 'ESRCH') &&
+          !error.message.includes('No such process')
+        ) {
+          console.error('Error killing app process:', error);
         }
       }
     }
-  },
-});
+  }
+}
 
 export { expect } from '@playwright/test';

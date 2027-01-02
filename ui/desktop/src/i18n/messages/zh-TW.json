@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "新增隊長"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "下一個 ({position}/{total})"
+  },
   "captain.noService": {
     "defaultMessage": "您的 AI 服務都無法帶領其他聊天。請連接 API 金鑰、本機模型、Claude Code, Codex, Copilot 或 Mistral Vibe。"
   },

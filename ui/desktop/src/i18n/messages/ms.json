@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "Kapten baharu"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "Seterusnya ({position} daripada {total})"
+  },
   "captain.noService": {
     "defaultMessage": "Tiada perkhidmatan AI anda yang boleh memimpin sembang lain. Sambungkan kunci API, model setempat, Claude Code, Codex, Copilot atau Mistral Vibe."
   },

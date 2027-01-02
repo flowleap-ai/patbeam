@@ -1,8 +1,9 @@
+import { execFileSync } from 'child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import type { Page } from '@playwright/test';
-import { test as base, expect } from './fixtures';
+import { test as base, expect, runApp } from './fixtures';
 import { ScriptedAi, textOf, type AiReply, type AiRequest } from './scriptedAi';
 
 const GOAL = 'Prepare the response to the office action';
@@ -80,15 +81,18 @@ const test = base.extend<{ matterFolder: string }>({
         },
         {
           opening: AMEND,
-          reply: ({ messages }) =>
-            messages[messages.length - 1].role === 'tool'
+          reply: ({ messages }) => {
+            const last = messages[messages.length - 1];
+            // An approval does not outlive the engine, so the AI has to ask again.
+            return last.role === 'tool' && !textOf(last.content).includes('approval expired')
               ? 'Claim 1 in claims.md now names the ceramic valve.'
               : [
                   {
                     tool: 'write',
                     arguments: { path: join(matterFolder, 'claims.md'), content: AMENDED },
                   },
-                ],
+                ];
+          },
         },
         { opening: WAIT, reply: () => new Promise(() => undefined) },
       ],
@@ -137,9 +141,7 @@ async function screenshot(page: Page, name: string) {
   }
 }
 
-test('a captain prepares the response to an office action', async ({ goosePage, matterFolder }) => {
-  test.setTimeout(120_000);
-  const page = goosePage;
+async function startCaptain(page: Page, matterFolder: string) {
   await page.evaluate((folder) => window.electron.matter.initMatter(folder), matterFolder);
   await page.evaluate(() => {
     window.location.hash = '#/settings?section=app';
@@ -158,23 +160,33 @@ test('a captain prepares the response to an office action', async ({ goosePage, 
   const composer = page.locator('[data-testid="chat-input"]:visible');
   await composer.fill(`${GOAL}. Claim 1 must name the ceramic valve.`);
   await composer.press('Enter');
+}
+
+const sidebarChat = (page: Page, title: string) =>
+  page.locator('[data-testid^="sidebar-chat-"]').filter({ hasText: title });
+
+test('a captain prepares the response to an office action', async ({ goosePage, matterFolder }) => {
+  test.setTimeout(120_000);
+  const page = goosePage;
+  await startCaptain(page, matterFolder);
+  const composer = page.locator('[data-testid="chat-input"]:visible');
 
   const panel = page.getByRole('region', { name: 'Agent' });
-  const chat = (title: string) =>
-    page.locator('[data-testid^="sidebar-chat-"]').filter({ hasText: title });
+  const chat = (title: string) => sidebarChat(page, title);
   await expect(panel.getByText('I started two chats')).toBeVisible();
 
   const needsYou = page.getByTestId('captain-needs-you');
   await expect(needsYou).toContainText('Amend claim 1');
   await expect(chat('Compare with D1')).toContainText('Finished');
   await expect(chat('Amend claim 1')).toContainText('Needs you');
-  await expect(panel.getByText('D1 shows the valve of claim 1')).toBeVisible();
+  await expect(panel.getByText('D1 shows the valve of claim 1')).toBeInViewport();
   await screenshot(page, 'needs-you');
   expect(await readFile(join(matterFolder, 'claims.md'), 'utf8')).not.toBe(AMENDED);
 
   // Opening the chat makes the server ask again. The answer from the captain must still count.
   await needsYou.getByRole('button', { name: 'Open chat' }).click();
   await expect(page.locator('button:visible', { hasText: 'Allow Once' })).toHaveCount(1);
+  await expect(panel.getByText(AMEND)).toHaveCount(1);
   await screenshot(page, 'its-chat');
   await chat('Office action response').click();
   await needsYou.getByRole('button', { name: 'Allow Once' }).click();
@@ -194,4 +206,44 @@ test('a captain prepares the response to an office action', async ({ goosePage, 
   await page.getByTestId('captain-stop-all').click();
   await expect(chat('Formal check')).toContainText('Stopped');
   await expect(page.getByTestId('captain-stop-all')).toHaveCount(0);
+});
+
+test('a captain goes on after its engine stopped', async ({
+  appLaunch,
+  matterFolder,
+}, testInfo) => {
+  test.skip(process.platform === 'win32', 'Stops the engine with pkill');
+  test.setTimeout(240_000);
+
+  await runApp(appLaunch, testInfo, async (page) => {
+    await startCaptain(page, matterFolder);
+    const needsYou = page.getByTestId('captain-needs-you');
+    await expect(needsYou).toContainText('Amend claim 1');
+    await expect(sidebarChat(page, 'Compare with D1')).toContainText('Finished');
+
+    const { acpUrl } = (await page.evaluate(() => window.electron.getAcpConnectionInfo()))!;
+    execFileSync('pkill', ['-KILL', '-f', `serve .*--port ${new URL(acpUrl).port}`]);
+    await expect(sidebarChat(page, 'Amend claim 1')).toContainText('Interrupted');
+    await expect(needsYou).toHaveCount(0);
+    await expect(page.getByTestId('captain-stop-all')).toHaveCount(0);
+    await screenshot(page, 'engine-stopped');
+  });
+
+  await runApp(appLaunch, testInfo, async (page) => {
+    const panel = page.getByRole('region', { name: 'Agent' });
+    await sidebarChat(page, 'Office action response').click();
+    const needsYou = page.getByTestId('captain-needs-you');
+    await expect(needsYou).toContainText('Amend claim 1');
+    await needsYou.getByRole('button', { name: 'Allow Once' }).click();
+    await expect(needsYou).toHaveCount(0);
+    await needsYou.getByRole('button', { name: 'Allow Once' }).click();
+    await expect(sidebarChat(page, 'Amend claim 1')).toContainText('Finished');
+    await expect(panel.getByText('Claim 1 now names the ceramic valve.')).toBeVisible();
+
+    await sidebarChat(page, 'Amend claim 1').click();
+    await expect(panel.getByText('Claim 1 in claims.md now names')).toBeVisible();
+    await screenshot(page, 'after-restart');
+    await expect(panel.getByText(AMEND)).toHaveCount(1);
+  });
+  expect(await readFile(join(matterFolder, 'claims.md'), 'utf8')).toBe(AMENDED);
 });

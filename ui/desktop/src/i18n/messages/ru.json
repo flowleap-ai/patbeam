@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "Новый капитан"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "Далее ({position} из {total})"
+  },
   "captain.noService": {
     "defaultMessage": "Ни один из ваших ИИ-сервисов не может вести другие чаты. Подключите ключ API, локальную модель, Claude Code, Codex, Copilot или Mistral Vibe."
   },

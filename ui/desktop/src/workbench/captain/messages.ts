@@ -18,6 +18,10 @@ export const captainMessages = defineMessages({
   },
   needsYou: { id: 'captain.needsYou', defaultMessage: 'Needs you' },
   openChat: { id: 'captain.openChat', defaultMessage: 'Open chat' },
+  nextQuestion: {
+    id: 'captain.nextQuestion',
+    defaultMessage: 'Next ({position} of {total})',
+  },
   chatsWorking: {
     id: 'captain.chatsWorking',
     defaultMessage: '{count, plural, one {# chat working} other {# chats working}}',

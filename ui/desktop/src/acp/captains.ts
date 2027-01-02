@@ -23,6 +23,20 @@ export function setCaptainFromSessionInfo(captainId: string, captain: CaptainUpd
   }
 }
 
+/** The server that ran the chats has stopped. A new one marks them the same way when it starts. */
+export function interruptCaptains(): void {
+  for (const [captainId, captain] of captains) {
+    if (captain.chats.some(isWorking)) {
+      setCaptain(captainId, {
+        ...captain,
+        chats: captain.chats.map((chat) =>
+          isWorking(chat) ? { ...chat, status: 'interrupted' } : chat
+        ),
+      });
+    }
+  }
+}
+
 export function getCaptains(): Captains {
   return captains;
 }

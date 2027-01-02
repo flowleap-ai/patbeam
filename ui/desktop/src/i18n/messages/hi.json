@@ -197,6 +197,9 @@
   "captain.new": {
     "defaultMessage": "नया कैप्टन"
   },
+  "captain.nextQuestion": {
+    "defaultMessage": "अगला ({total} में से {position})"
+  },
   "captain.noService": {
     "defaultMessage": "आपकी कोई भी AI सेवा दूसरी चैट का नेतृत्व नहीं कर सकती। API कुंजी, स्थानीय मॉडल, Claude Code, Codex, Copilot या Mistral Vibe कनेक्ट करें।"
   },
