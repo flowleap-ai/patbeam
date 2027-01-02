@@ -149,9 +149,10 @@ impl StateMachineServices {
                 tool_snapshot,
             )
             .await?;
-        let input = machine
+        let mut input = machine
             .collect_inference_input(&session, &next_conversation)
             .await?;
+        crate::agents::platform_extensions::captain::restrict(&session, &mut input);
         if session.goose_mode == crate::config::GooseMode::SmartApprove {
             self.tool_inspection_manager
                 .apply_tool_annotations(&input.tools);

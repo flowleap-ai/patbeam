@@ -6,9 +6,11 @@ use async_trait::async_trait;
 use oi_kit_agent::tool_approval::{ApprovalDecision, ToolApproval};
 use rmcp::model::{CallToolRequestParams, JsonObject};
 
+use crate::agents::platform_extensions::captain;
 use crate::agents::tool_execution::DECLINED_RESPONSE;
 use crate::agents::tool_snapshot::ToolSnapshot;
 use crate::agents::StateMachineServices;
+use crate::captain::CaptainState;
 use crate::config::permission::PermissionLevel;
 use crate::conversation::message::ToolRequest;
 use crate::conversation::Conversation;
@@ -40,6 +42,16 @@ impl<'a> GooseToolApproval<'a> {
     }
 }
 
+/// A captain's own tools change nothing but its chats, which ask for themselves.
+fn captain_decision(request: &ToolRequest) -> ApprovalDecision {
+    match &request.tool_call {
+        Ok(call) if captain::is_captain_tool(&call.name) => ApprovalDecision::Allow,
+        _ => ApprovalDecision::Deny {
+            reason: "A captain has no such tool. Start a chat for this work.".to_string(),
+        },
+    }
+}
+
 #[async_trait]
 impl ToolApproval<Session> for GooseToolApproval<'_> {
     async fn check(
@@ -52,6 +64,13 @@ impl ToolApproval<Session> for GooseToolApproval<'_> {
             requests.iter().map(|request| (*request).clone()).collect();
         if to_inspect.is_empty() {
             return Ok(Vec::new());
+        }
+
+        if CaptainState::of(session).is_some() {
+            return Ok(requests
+                .iter()
+                .map(|request| captain_decision(request))
+                .collect());
         }
 
         let inspection_results = self

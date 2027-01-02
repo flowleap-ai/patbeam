@@ -22,16 +22,19 @@ pub struct ScriptedAi {
 struct Script {
     opening: &'static str,
     replies: Mutex<VecDeque<Reply>>,
-    requests: Mutex<usize>,
+    requests: Mutex<Vec<Value>>,
     requested: Notify,
     released: Semaphore,
 }
 
 enum Content {
     Text(&'static str),
-    Shell(&'static str),
+    Call(&'static str, Arguments),
     CutOff(&'static str),
 }
+
+/// Makes a call's arguments from the request that the reply answers.
+type Arguments = Box<dyn Fn(&Value) -> Value + Send + Sync>;
 
 pub struct Reply {
     content: Content,
@@ -44,7 +47,14 @@ impl Reply {
     }
 
     pub fn shell(command: &'static str) -> Self {
-        Self::new(Content::Shell(command))
+        Self::call("shell", move |_| json!({"command": command}))
+    }
+
+    pub fn call(
+        tool: &'static str,
+        arguments: impl Fn(&Value) -> Value + Send + Sync + 'static,
+    ) -> Self {
+        Self::new(Content::Call(tool, Box::new(arguments)))
     }
 
     /// Sends the text and then drops the connection.
@@ -76,7 +86,7 @@ impl ScriptedAi {
                     .map(|(opening, replies)| Script {
                         opening,
                         replies: Mutex::new(replies.into()),
-                        requests: Mutex::new(0),
+                        requests: Default::default(),
                         requested: Notify::new(),
                         released: Semaphore::new(0),
                     })
@@ -105,7 +115,7 @@ impl ScriptedAi {
         let script = self.script(opening);
         loop {
             let requested = script.requested.notified();
-            if *script.requests.lock().unwrap() >= count {
+            if script.requests.lock().unwrap().len() >= count {
                 return;
             }
             requested.await;
@@ -113,7 +123,13 @@ impl ScriptedAi {
     }
 
     pub fn requests(&self, opening: &str) -> usize {
-        *self.script(opening).requests.lock().unwrap()
+        self.script(opening).requests.lock().unwrap().len()
+    }
+
+    /// The last thing that the chat asked.
+    pub fn last_request(&self, opening: &str) -> Value {
+        let requests = self.script(opening).requests.lock().unwrap();
+        requests.last().unwrap().clone()
     }
 
     fn script(&self, opening: &str) -> &Script {
@@ -148,7 +164,7 @@ async fn complete(State(ai): State<ScriptedAi>, Json(request): Json<Value>) -> R
         return unexpected(format!("No script for the chat {first_message}"));
     };
     let reply = script.replies.lock().unwrap().pop_front();
-    *script.requests.lock().unwrap() += 1;
+    script.requests.lock().unwrap().push(request.clone());
     script.requested.notify_waiters();
     let Some(reply) = reply else {
         return unexpected(format!("The script of {} has ended", script.opening));
@@ -160,14 +176,14 @@ async fn complete(State(ai): State<ScriptedAi>, Json(request): Json<Value>) -> R
     let (delta, finish_reason, complete) = match reply.content {
         Content::Text(text) => (json!({"content": text}), "stop", true),
         Content::CutOff(text) => (json!({"content": text}), "stop", false),
-        Content::Shell(command) => (
+        Content::Call(tool, arguments) => (
             json!({"tool_calls": [{
                 "index": 0,
                 "id": format!("call_{}", uuid::Uuid::new_v4()),
                 "type": "function",
                 "function": {
-                    "name": "shell",
-                    "arguments": json!({"command": command}).to_string(),
+                    "name": tool,
+                    "arguments": arguments(&request).to_string(),
                 },
             }]}),
             "tool_calls",

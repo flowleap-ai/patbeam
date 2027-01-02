@@ -5,6 +5,7 @@ pub use registry::PlatformExtensions;
 pub mod analyze;
 #[cfg(feature = "platform-apps")]
 pub mod apps;
+pub mod captain;
 #[cfg(feature = "chat-recall")]
 pub mod chatrecall;
 #[cfg(feature = "code-mode")]
@@ -79,6 +80,19 @@ pub static PLATFORM_EXTENSIONS: Lazy<HashMap<&'static str, PlatformExtensionDef>
                 unprefixed_tools: false,
                 hidden: false,
                 client_factory: |ctx| Some(Box::new(apps::AppsManagerClient::new(ctx).unwrap())),
+            },
+        );
+
+        map.insert(
+            captain::EXTENSION_NAME,
+            PlatformExtensionDef {
+                name: captain::EXTENSION_NAME,
+                display_name: "Captain",
+                description: "Lead other chats that do the work",
+                default_enabled: false,
+                unprefixed_tools: true,
+                hidden: true,
+                client_factory: |ctx| Some(Box::new(captain::CaptainClient::new(ctx))),
             },
         );
 

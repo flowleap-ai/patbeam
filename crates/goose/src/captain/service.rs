@@ -1,19 +1,22 @@
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use fs_err as fs;
+use oi_kit_providers::model::ModelConfig;
 use tokio::sync::Semaphore;
 use tracing::warn;
 use uuid::Uuid;
 
+use super::documents::{in_matter, overlap};
 use super::run::{
     ids, run, saved_conversation, show_missing, Input, Outcome, RunClient, RunGuard, RunView,
 };
 use super::state::{
-    interruption_report, wake_message, CaptainChat, CaptainState, ChatStatus, Wake,
+    interruption_report, wake_message, CaptainChat, CaptainState, CaptainStatus, ChatStatus, Wake,
 };
 use crate::agents::state_machine::{
     has_unapplied_tool_confirmation_response, pending_tool_confirmations,
@@ -22,15 +25,32 @@ use crate::agents::StateMachineServices;
 use crate::config::Config;
 use crate::conversation::message::Message;
 use crate::conversation::Conversation;
+use crate::model_config::resolve_provider_and_model_config;
 use crate::session::{EnabledExtensionsState, ExtensionData, ExtensionState, Session, SessionType};
 
 const DEFAULT_CONCURRENT_CHATS: NonZeroUsize = NonZeroUsize::new(5).unwrap();
 const LOCK_ATTEMPTS: usize = 10;
 const LOCK_RETRY: Duration = Duration::from_millis(20);
 
+/// The setting that lets people start captains.
+const CAPTAINS_KEY: &str = "PATBEAM_CAPTAINS_ENABLED";
+
+#[derive(Default)]
 pub struct NewChat {
     pub title: String,
     pub task: String,
+    /// The documents that the chat may change.
+    pub documents: Vec<String>,
+    /// The captain's own when `None`.
+    pub provider: Option<String>,
+    pub model: Option<String>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Sent {
+    /// The chat was working and gets the message before its next step.
+    WhileWorking,
+    Restarted,
 }
 
 /// Held by everything that works for a captain. Its lock file keeps a second app window,
@@ -39,6 +59,9 @@ struct Desk {
     captain_id: String,
     slots: Semaphore,
     mail: tokio::sync::Mutex<()>,
+    /// Held to start a run or to end one, so that no document gets two chats and no
+    /// message reaches a chat that is just ending.
+    rota: tokio::sync::Mutex<()>,
     _lock: std::fs::File,
 }
 
@@ -80,27 +103,100 @@ impl Captains {
         captain_id: &str,
         chat: NewChat,
     ) -> Result<String> {
-        let desk = self
-            .desk(services, captain_id)
-            .await?
-            .context("This captain is at work in another window")?;
+        let desk = self.open_desk(services, captain_id).await?;
         let captain = services
             .session_manager
             .get_session(captain_id, false)
             .await?;
-        let session = create_chat_session(services, &captain, &chat.title).await?;
+        if CaptainState::of(&captain).is_none() {
+            bail!("Only a captain can start chats");
+        }
+        let documents = chat
+            .documents
+            .iter()
+            .map(|document| in_matter(&captain.working_dir, document))
+            .collect::<Result<Vec<_>>>()?;
+        let ai = chat_ai(&captain, chat.provider, chat.model).await?;
+
+        let _rota = desk.rota.lock().await;
+        check_free(&state_of(services, captain_id).await?, &documents, None)?;
+        let session = create_chat_session(services, &captain, &chat.title, ai).await?;
+        let guard = self
+            .start_run(services, &session.id, captain_id)
+            .context("The new chat is already running")?;
+        let task = format!("{}\n\n{}", chat.task, document_rule(&documents));
         update(services, captain_id, |state| {
             state.chats.push(CaptainChat {
                 session_id: session.id.clone(),
                 title: chat.title,
                 status: ChatStatus::Queued,
+                documents,
                 report: None,
             })
         })
         .await?;
-        let input = Input::Say(Box::new(Message::user().with_text(chat.task)));
-        self.spawn_chat(services, desk, &session.id, input)?;
+        spawn_chat(
+            services,
+            &desk,
+            guard,
+            Input::Say(Box::new(Message::user().with_text(task))),
+        );
         Ok(session.id)
+    }
+
+    /// Gives a chat another message, and starts it again when it has ended.
+    pub async fn send_to_chat(
+        &self,
+        services: &Arc<StateMachineServices>,
+        captain_id: &str,
+        session_id: &str,
+        text: &str,
+    ) -> Result<Sent> {
+        let desk = self.open_desk(services, captain_id).await?;
+        let _rota = desk.rota.lock().await;
+        let state = state_of(services, captain_id).await?;
+        let chat = find_chat(&state, session_id)?;
+        let message = Message::user().with_text(text);
+
+        if self.has_run(session_id) {
+            services.steer(session_id, message).await?;
+            return Ok(Sent::WhileWorking);
+        }
+        check_free(&state, &chat.documents, Some(session_id))?;
+        let guard = self
+            .start_run(services, session_id, captain_id)
+            .context("The user is talking to this chat themselves. Try again when it is free")?;
+        update(services, captain_id, |state| {
+            state.forget_wake_report(session_id);
+            if let Some(chat) = state.chat_mut(session_id) {
+                chat.status = ChatStatus::Queued;
+            }
+        })
+        .await?;
+        spawn_chat(services, &desk, guard, Input::Say(Box::new(message)));
+        Ok(Sent::Restarted)
+    }
+
+    /// Sends the user a message from a turn that they do not see. `false` when they do.
+    pub async fn message_user(
+        &self,
+        services: &StateMachineServices,
+        captain_id: &str,
+        text: &str,
+    ) -> Result<bool> {
+        match self.run_of(captain_id) {
+            Some(view) => view.tell(services, text).await,
+            None => Ok(false),
+        }
+    }
+
+    pub async fn set_status(
+        &self,
+        services: &StateMachineServices,
+        captain_id: &str,
+        status: CaptainStatus,
+    ) -> Result<()> {
+        update(services, captain_id, |state| state.status = Some(status)).await
     }
 
     /// Stops a chat, which then reports to its captain that it was stopped.
@@ -261,6 +357,16 @@ impl Captains {
         }
     }
 
+    async fn open_desk(
+        &self,
+        services: &Arc<StateMachineServices>,
+        captain_id: &str,
+    ) -> Result<Arc<Desk>> {
+        self.desk(services, captain_id)
+            .await?
+            .context("This captain is at work in another window")
+    }
+
     /// `None` when another process works for the captain.
     async fn desk(
         &self,
@@ -283,6 +389,7 @@ impl Captains {
                     .get(),
             ),
             mail: Default::default(),
+            rota: Default::default(),
             _lock: lock,
         });
         self.recover(services, &desk).await?;
@@ -308,11 +415,13 @@ impl Captains {
                 .await
                 .ok()
                 .and_then(|session| session.conversation);
-            let resumed = conversation.as_ref().is_some_and(awaits_approval)
-                && self
-                    .spawn_chat(services, Arc::clone(desk), &chat.session_id, Input::Resume)
-                    .is_ok();
-            if !resumed {
+            let resumed = conversation
+                .as_ref()
+                .filter(|conversation| awaits_approval(conversation))
+                .and_then(|_| self.start_run(services, &chat.session_id, &desk.captain_id));
+            if let Some(guard) = resumed {
+                spawn_chat(services, desk, guard, Input::Resume);
+            } else {
                 interrupted.push((
                     chat.session_id.clone(),
                     interruption_report(conversation.as_ref()),
@@ -358,24 +467,19 @@ impl Captains {
         });
         Ok(())
     }
+}
 
-    fn spawn_chat(
-        &self,
-        services: &Arc<StateMachineServices>,
-        desk: Arc<Desk>,
-        session_id: &str,
-        input: Input,
-    ) -> Result<()> {
-        let run = self
-            .start_run(services, session_id, &desk.captain_id)
-            .with_context(|| format!("Chat {session_id} is already running"))?;
-        let services = Arc::clone(services);
-        tokio::spawn(async move {
-            work(&services, &desk, run, input).await;
-            deliver(&services, &desk, false).await;
-        });
-        Ok(())
-    }
+fn spawn_chat(
+    services: &Arc<StateMachineServices>,
+    desk: &Arc<Desk>,
+    guard: RunGuard,
+    input: Input,
+) {
+    let (services, desk) = (Arc::clone(services), Arc::clone(desk));
+    tokio::spawn(async move {
+        work(&services, &desk, guard, input).await;
+        deliver(&services, &desk, false).await;
+    });
 }
 
 /// Runs the chat to its end and saves its report.
@@ -387,10 +491,11 @@ async fn work(services: &Arc<StateMachineServices>, desk: &Desk, guard: RunGuard
         _ = view.cancel.cancelled() => None,
         slot = desk.slots.acquire() => slot.ok(),
     };
-    let (status, report) = if slot.is_none() {
+    let (status, report, rota) = if slot.is_none() {
         (
             ChatStatus::Stopped,
             "This chat was stopped before it started.".to_string(),
+            desk.rota.lock().await,
         )
     } else {
         save(services, &desk.captain_id, |state| {
@@ -399,7 +504,9 @@ async fn work(services: &Arc<StateMachineServices>, desk: &Desk, guard: RunGuard
             }
         })
         .await;
-        match run(services, &view, input).await {
+        let (outcome, rota) = run_to_end(services, desk, &view, input).await;
+        drop(slot);
+        let (status, report) = match outcome {
             Outcome::Finished(text) if text.trim().is_empty() => (
                 ChatStatus::Finished,
                 "This chat ended without a written result.".to_string(),
@@ -408,14 +515,37 @@ async fn work(services: &Arc<StateMachineServices>, desk: &Desk, guard: RunGuard
             Outcome::Failed(error) => (ChatStatus::Failed, error),
             Outcome::Stopped => (ChatStatus::Stopped, "This chat was stopped.".to_string()),
             Outcome::NothingToResume => (ChatStatus::Interrupted, interruption_report(None)),
-        }
+        };
+        (status, report, rota)
     };
-    drop(slot);
     save(services, &desk.captain_id, |state| {
         end_chat(state, &view.session_id, status, report)
     })
     .await;
     close_run(services, guard).await;
+    drop(rota);
+}
+
+/// Goes on for as long as the chat gets messages, and then keeps others from sending it
+/// one until its end is saved.
+async fn run_to_end<'a>(
+    services: &Arc<StateMachineServices>,
+    desk: &'a Desk,
+    view: &RunView,
+    mut input: Input,
+) -> (Outcome, tokio::sync::MutexGuard<'a, ()>) {
+    loop {
+        let outcome = run(services, view, input).await;
+        let rota = desk.rota.lock().await;
+        let late = match &outcome {
+            Outcome::Finished(_) => services.take_pending_steers(&view.session_id).await,
+            _ => None,
+        };
+        match late {
+            Some(message) => input = Input::Say(Box::new(message)),
+            None => return (outcome, rota),
+        }
+    }
 }
 
 /// Wakes the captain with every report it does not have, once it has no other turn.
@@ -444,7 +574,7 @@ async fn wake(
         return Ok(false);
     }
     let captains = &services.captains;
-    let view = RunView::new(captain_id, captain_id);
+    let view = RunView::new(captain_id, captain_id).hidden();
     services
         .runtime
         .runs
@@ -465,6 +595,12 @@ async fn wake(
 
     guard.view.started().await;
     let outcome = run(services, &guard.view, Input::Say(Box::new(message))).await;
+    if let Outcome::Finished(text) = &outcome {
+        let untold = !text.trim().is_empty() && !guard.view.has_told().await;
+        if untold && needs_telling(&state_of(services, captain_id).await?) {
+            guard.view.tell(services, text).await?;
+        }
+    }
     let arrived = services
         .session_manager
         .get_session(captain_id, true)
@@ -484,6 +620,23 @@ async fn wake(
         _ if !arrived => bail!("The captain was stopped"),
         _ => Ok(true),
     }
+}
+
+/// Whether the user must hear of this wake even if the captain did not use `message_user`:
+/// when a chat did not finish, or when nothing is left that would wake the captain again.
+fn needs_telling(state: &CaptainState) -> bool {
+    let in_wake = |chat: &CaptainChat| {
+        let wake = state.wake.as_ref();
+        wake.is_some_and(|wake| wake.chats.contains(&chat.session_id))
+    };
+    let unfinished = state.chats.iter().any(|chat| {
+        in_wake(chat) && !chat.status.is_working() && chat.status != ChatStatus::Finished
+    });
+    let wakes_again = state
+        .chats
+        .iter()
+        .any(|chat| chat.status.is_working() || (chat.report.is_some() && !in_wake(chat)));
+    unfinished || !wakes_again
 }
 
 async fn close_run(services: &Arc<StateMachineServices>, guard: RunGuard) {
@@ -506,7 +659,11 @@ async fn has_reports(services: &StateMachineServices, captain_id: &str) -> Resul
 fn end_chat(state: &mut CaptainState, session_id: &str, status: ChatStatus, report: String) {
     if let Some(chat) = state.chat_mut(session_id) {
         chat.status = status;
-        chat.report = Some(report);
+        // The captain may have sent the chat on before it got the last report.
+        chat.report = Some(match chat.report.take() {
+            Some(earlier) => format!("{earlier}\n\n{report}"),
+            None => report,
+        });
     }
 }
 
@@ -520,6 +677,55 @@ fn has_message(conversation: &Conversation, message_id: &str) -> bool {
 fn awaits_approval(conversation: &Conversation) -> bool {
     !pending_tool_confirmations(conversation).is_empty()
         || has_unapplied_tool_confirmation_response(conversation)
+}
+
+async fn state_of(services: &StateMachineServices, captain_id: &str) -> Result<CaptainState> {
+    let captain = services
+        .session_manager
+        .get_session(captain_id, false)
+        .await?;
+    CaptainState::of(&captain).context("This chat is not a captain")
+}
+
+fn find_chat<'a>(state: &'a CaptainState, session_id: &str) -> Result<&'a CaptainChat> {
+    state
+        .chat(session_id)
+        .with_context(|| format!("This captain has no chat {session_id}"))
+}
+
+/// Refuses documents that another working chat may change.
+fn check_free(state: &CaptainState, documents: &[PathBuf], own: Option<&str>) -> Result<()> {
+    let others = state
+        .chats
+        .iter()
+        .filter(|chat| chat.status.is_working() && Some(chat.session_id.as_str()) != own);
+    for other in others {
+        for document in documents {
+            if other.documents.iter().any(|taken| overlap(taken, document)) {
+                bail!(
+                    "The chat \"{}\" ({}) is working on {}. Wait until it ends, or send it the work",
+                    other.title,
+                    other.session_id,
+                    document.display()
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn document_rule(documents: &[PathBuf]) -> String {
+    if documents.is_empty() {
+        return "Do not change any document for this task. If one has to change, say so in your answer.".to_string();
+    }
+    let documents = documents
+        .iter()
+        .map(|document| format!("- {}", document.display()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        "Change only these documents, because other chats may be working on the rest:\n{documents}"
+    )
 }
 
 async fn update<R>(
@@ -562,10 +768,74 @@ async fn captain_of(services: &StateMachineServices, session: &Session) -> Resul
         .then_some(parent.id))
 }
 
+/// Whether a new chat on this AI service can be a captain.
+pub(crate) async fn ensure_can_lead(provider: &str) -> Result<()> {
+    if !Config::global()
+        .get_param::<bool>(CAPTAINS_KEY)
+        .unwrap_or(false)
+    {
+        bail!("Captains are off. Turn them on with the setting {CAPTAINS_KEY}");
+    }
+    let entry = crate::providers::get_from_registry(provider).await?;
+    ensure_runs_our_tools(provider, !entry.runs_own_tool_loop())
+}
+
+/// A service that brings tools of its own could read and change client files by itself.
+pub(crate) fn ensure_runs_our_tools(provider: &str, runs_our_tools: bool) -> Result<()> {
+    if !runs_our_tools {
+        bail!("{provider} cannot be a captain, because PatBeam cannot switch off its own tools. It can still run a captain's chats");
+    }
+    Ok(())
+}
+
+/// The AI service and model for a chat, or `None` for those of its captain.
+async fn chat_ai(
+    captain: &Session,
+    provider: Option<String>,
+    model: Option<String>,
+) -> Result<Option<(String, ModelConfig)>> {
+    if provider.is_none() && model.is_none() {
+        return Ok(None);
+    }
+    let provider = provider
+        .or_else(|| captain.provider_name.clone())
+        .context("This captain has no AI service")?;
+    let available = available_services().await;
+    if !available.contains(&provider) {
+        bail!(
+            "{provider} is not set up. These AI services are: {}",
+            available.join(", ")
+        );
+    }
+    if let Some(model) = &model {
+        if !crate::config::model_is_selectable(&provider, model) {
+            bail!("{provider} has no model {model}");
+        }
+    }
+    resolve_provider_and_model_config(Config::global(), Some(provider), model, None)
+        .await
+        .map(Some)
+}
+
+async fn available_services() -> Vec<String> {
+    let mut available = Vec::new();
+    for (metadata, _) in crate::providers::providers().await {
+        let Ok(entry) = crate::providers::get_from_registry(&metadata.name).await else {
+            continue;
+        };
+        if entry.is_configured(entry.inventory_configured()) {
+            available.push(metadata.name);
+        }
+    }
+    available.sort();
+    available
+}
+
 async fn create_chat_session(
     services: &StateMachineServices,
     captain: &Session,
     title: &str,
+    ai: Option<(String, ModelConfig)>,
 ) -> Result<Session> {
     if captain.session_type == SessionType::SubAgent {
         bail!("A subagent cannot be a captain");
@@ -589,11 +859,15 @@ async fn create_chat_session(
         .parent_session_id(Some(captain.id.clone()))
         .project_id(captain.project_id.clone())
         .extension_data(extension_data);
-    if let Some(provider_name) = &captain.provider_name {
+    let (provider_name, model_config) = match ai {
+        Some((provider_name, model_config)) => (Some(provider_name), Some(model_config)),
+        None => (captain.provider_name.clone(), captain.model_config.clone()),
+    };
+    if let Some(provider_name) = provider_name {
         chat = chat.provider_name(provider_name);
     }
-    if let Some(model_config) = &captain.model_config {
-        chat = chat.model_config(model_config.clone());
+    if let Some(model_config) = model_config {
+        chat = chat.model_config(model_config);
     }
     chat.apply().await?;
     Ok(session)

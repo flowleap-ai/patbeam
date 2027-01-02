@@ -20,6 +20,10 @@ static TEMPLATE_REGISTRY: &[(&str, &str)] = &[
         "Core PatBeam workbench law (epistemic grounding, kind codes, verified citations, staged Word edits, jurisdiction discipline)",
     ),
     (
+        "captain.md",
+        "Instructions for a captain: a chat that leads other chats and does no patent work itself",
+    ),
+    (
         "compaction.md",
         "Prompt for summarizing conversation history when context limits are reached",
     ),

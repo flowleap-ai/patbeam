@@ -8,6 +8,7 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use super::state::{is_from_user, is_hidden_in_wake};
 use crate::agents::state_machine::pending_tool_confirmations;
 use crate::agents::{AgentEvent, SessionConfig, StateMachineServices};
 use crate::conversation::message::{
@@ -46,6 +47,9 @@ struct Shown {
     /// Messages that the client has in full although the run may still report them,
     /// because a message is saved before it is reported.
     complete: HashSet<String>,
+    /// Only the captain sees this turn, except for what it sends with `tell`.
+    hidden: bool,
+    told: bool,
 }
 
 impl Shown {
@@ -90,6 +94,42 @@ impl RunView {
         self
     }
 
+    pub(super) fn hidden(mut self) -> Self {
+        self.shown.get_mut().hidden = true;
+        self
+    }
+
+    /// Whether the user got a message, or joined in and so sees the turn.
+    pub(super) async fn has_told(&self) -> bool {
+        let shown = self.shown.lock().await;
+        shown.told || !shown.hidden
+    }
+
+    /// Sends the user a message from a hidden turn. `false` when the turn is not hidden.
+    pub(super) async fn tell(&self, services: &StateMachineServices, text: &str) -> Result<bool> {
+        let mut shown = self.shown.lock().await;
+        if !shown.hidden {
+            return Ok(false);
+        }
+        let message = Message::assistant()
+            .with_text(text)
+            .with_visibility(true, false)
+            .with_generated_id_if_missing();
+        services
+            .session_manager
+            .add_message(&self.session_id, &message)
+            .await?;
+        shown.told = true;
+        shown.remember(&message);
+        if let Some(client) = shown.client() {
+            let event = AgentEvent::Message(message);
+            client
+                .show(&self.session_id, &event, &shown.tool_requests, None)
+                .await;
+        }
+        Ok(true)
+    }
+
     /// Shows the run to nobody until `move_to`.
     pub(super) async fn pause(&self) {
         self.shown.lock().await.client = None;
@@ -97,6 +137,14 @@ impl RunView {
 
     async fn show(&self, event: &AgentEvent) {
         let mut shown = self.shown.lock().await;
+        if shown.hidden {
+            match event {
+                AgentEvent::Message(message) if is_from_user(message) => shown.hidden = false,
+                AgentEvent::Message(message) if is_hidden_in_wake(message) => return,
+                AgentEvent::McpNotification(_) | AgentEvent::MessageUsage { .. } => return,
+                _ => {}
+            }
+        }
         if let AgentEvent::Message(message) = event {
             shown.remember(message);
         }

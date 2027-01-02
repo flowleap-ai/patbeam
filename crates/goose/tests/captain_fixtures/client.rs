@@ -7,6 +7,7 @@ use agent_client_protocol::schema::v1::{
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::{Agent, Client, ConnectionTo, Responder};
 use goose::acp::PermissionDecision;
+use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -84,15 +85,19 @@ impl AppWindow {
         let _ = server_task.await;
     }
 
-    pub async fn new_chat(&self, folder: &Path) -> String {
-        self.cx
-            .send_request(NewSessionRequest::new(folder))
-            .block_task()
-            .await
-            .unwrap()
-            .session_id
-            .0
-            .to_string()
+    pub async fn new_captain(&self, folder: &Path) -> String {
+        self.try_new_captain(folder, json!({})).await.unwrap()
+    }
+
+    pub async fn try_new_captain(
+        &self,
+        folder: &Path,
+        mut meta: Value,
+    ) -> Result<String, agent_client_protocol::Error> {
+        meta["captain"] = json!(true);
+        let request = NewSessionRequest::new(folder).meta(meta.as_object().unwrap().clone());
+        let response = self.cx.send_request(request).block_task().await?;
+        Ok(response.session_id.0.to_string())
     }
 
     pub async fn load(&self, session_id: &str, folder: &Path) {

@@ -69,9 +69,13 @@ impl EffectHandler<Session, GooseEffect> for SessionManager {
         let compaction = usage::is_compaction(session, effects);
         usage::enrich(session, effects, compaction);
 
+        let hide = crate::captain::turn_is_hidden(session);
         for effect in effects.iter_mut() {
             match effect {
                 GooseEffect::Conversation(ConversationEffect::AppendMessage(message)) => {
+                    if hide && crate::captain::is_hidden_in_wake(message) {
+                        message.metadata.user_visible = false;
+                    }
                     self.add_message(&session.id, message).await?;
                 }
                 GooseEffect::Conversation(ConversationEffect::ReplaceConversation(

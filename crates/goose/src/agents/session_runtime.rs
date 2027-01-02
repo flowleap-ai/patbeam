@@ -175,6 +175,14 @@ impl SessionRuntime {
         self.steer_queue(session_id).lock().await.push_back(message);
     }
 
+    pub(super) async fn take_pending_steers(&self, session_id: &str) -> Vec<Message> {
+        self.steer_queue(session_id)
+            .lock()
+            .await
+            .drain(..)
+            .collect()
+    }
+
     pub(super) fn discard_pending_steers(&self, session_id: &str) {
         self.steer_queues
             .lock()
