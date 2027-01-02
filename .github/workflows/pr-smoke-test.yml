@@ -217,6 +217,30 @@ jobs:
           source ../../bin/activate-hermit && pnpm run test:integration:providers-code-exec
         working-directory: ui/desktop
 
+  captain-sources:
+    name: Captain Source Links
+    runs-on: ubuntu-latest
+    needs: [check-fork, changes]
+    if: needs.check-fork.outputs.has-key == 'true' && (needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch')
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.branch || github.ref }}
+
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+
+      - name: Install Dependencies
+        run: |
+          sudo apt update -y
+          sudo apt install -y libdbus-1-dev gnome-keyring libxcb1-dev
+
+      - name: Check that a real model passes on every source link
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GOOSE_DISABLE_KEYRING: 1
+        run: cargo test --locked -p goose --test captain_chats_test live_model_passes_on_every_source
+
   compaction-tests:
     name: Compaction Tests
     runs-on: ubuntu-latest

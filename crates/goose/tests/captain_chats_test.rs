@@ -1050,3 +1050,90 @@ fn a_captain_needs_the_setting_and_a_service_without_tools_of_its_own() {
         );
     });
 }
+
+const TWO_SOURCES_REPORT: &str = concat!(
+    "Claim 1 lacks novelty over D1: column 4 shows the valve ",
+    "([D1, p. 4](patbeam://open?doc=D1.pdf&page=4&quote=a%20spring-loaded%20valve)). ",
+    "D2 does not show the spring, only the housing ",
+    "([D2, p. 11](patbeam://open?doc=D2%20(EP3477840B1).pdf&page=11&quote=the%20housing)) [review]."
+);
+const SOURCES: [&str; 2] = [
+    "patbeam://open?doc=D1.pdf&page=4&quote=a%20spring-loaded%20valve",
+    "patbeam://open?doc=D2%20(EP3477840B1).pdf&page=11&quote=the%20housing",
+];
+
+/// Has the captain on `service` pass on a fixed report, and checks that the user gets its
+/// links and no others.
+async fn passes_on_every_source(ai: &ScriptedAi, service: Value) {
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(ai, data.path(), GooseMode::Auto).await;
+    let window = AppWindow::open(&server).await;
+    let captain = window.try_new_captain(data.path(), service).await.unwrap();
+    let chat = NewChat {
+        title: "Prior art".to_string(),
+        task: PRIOR_ART.to_string(),
+        provider: Some("openai".to_string()),
+        model: Some(TEST_MODEL.to_string()),
+        ..Default::default()
+    };
+    server
+        .services
+        .captains
+        .start_chat(&server.services, &captain, chat)
+        .await
+        .unwrap();
+    for _ in 0..180 {
+        let state = state(&server, &captain).await;
+        if state.wake.is_none()
+            && state.chats[0].report.is_none()
+            && !state.chats[0].status.is_working()
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+
+    let told = window.agent_text(&captain);
+    for source in SOURCES {
+        assert!(told.contains(source), "{source} is missing from: {told}");
+    }
+    let others = SOURCES
+        .iter()
+        .fold(told.clone(), |text, source| text.replace(source, ""));
+    assert!(
+        !others.contains("patbeam://"),
+        "changed or invented: {told}"
+    );
+}
+
+#[test]
+fn every_source_in_a_report_reaches_the_user() {
+    run_test(async {
+        let ai = ScriptedAi::start(vec![
+            (
+                "This is an automatic message",
+                vec![
+                    Reply::call("message_user", |_| json!({"message": TWO_SOURCES_REPORT})),
+                    Reply::text("Done."),
+                ],
+            ),
+            (PRIOR_ART, vec![Reply::text(TWO_SOURCES_REPORT)]),
+        ])
+        .await;
+        passes_on_every_source(&ai, json!({})).await;
+    });
+}
+
+/// Costs a little, so it only runs with a key, as the live provider tests do.
+#[test]
+fn live_model_passes_on_every_source() {
+    if std::env::var("ANTHROPIC_API_KEY").is_err() {
+        println!("Skipping: ANTHROPIC_API_KEY is not set");
+        return;
+    }
+    run_test(async {
+        let ai = ScriptedAi::start(vec![(PRIOR_ART, vec![Reply::text(TWO_SOURCES_REPORT)])]).await;
+        let service = json!({"provider": "anthropic", "model": "claude-haiku-4-5"});
+        passes_on_every_source(&ai, service).await;
+    });
+}
