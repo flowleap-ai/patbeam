@@ -1,7 +1,9 @@
 const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
-const { resolve } = require('path');
-const { execFileSync } = require('node:child_process');
+const { resolve, join } = require('path');
+const { copyFileSync, mkdtempSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { execFileSync, spawnSync } = require('node:child_process');
 
 const isLinuxVulkanBuild = process.env.GOOSE_DESKTOP_LINUX_VARIANT === 'vulkan';
 
@@ -58,11 +60,23 @@ if (process.env.APPLE_TEAM_ID) {
   };
 }
 
+// The packager always prefers icon.icon when it sits beside icon.icns, and compiling it needs actool
+// from full Xcode. Without Xcode, point local builds at a folder that holds only the classic icon.
+// CI keeps the hard failure, so a release never loses the new icon unnoticed.
+function useClassicIconWithoutXcode(packagerConfig) {
+  if (process.env.CI || spawnSync('actool', ['--version']).status === 0) return;
+  console.warn('actool (full Xcode) not found: packaging with the classic icon.icns.');
+  const iconDir = mkdtempSync(join(tmpdir(), 'patbeam-icon-'));
+  copyFileSync(resolve(__dirname, 'src/images/icon.icns'), join(iconDir, 'icon.icns'));
+  packagerConfig.icon = join(iconDir, 'icon');
+}
+
 module.exports = {
   packagerConfig: cfg,
   rebuildConfig: {},
   hooks: {
-    prePackage: async (_forgeConfig, platform, arch) => {
+    prePackage: async (forgeConfig, platform, arch) => {
+      if (platform === 'darwin') useClassicIconWithoutXcode(forgeConfig.packagerConfig);
       // The Windows app has no patbeam-mcp launcher yet.
       if (platform === 'win32') return;
       execFileSync(
