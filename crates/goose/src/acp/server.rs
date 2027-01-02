@@ -105,6 +105,7 @@ pub use agent_requests::agent_request_schemas;
 mod agent_mentions;
 use crate::agents::{ActiveRunRegistry, StartRunError};
 mod apps;
+mod captain_runs;
 mod config;
 mod context_report;
 mod custom_dispatch;
@@ -347,6 +348,7 @@ impl Drop for AcpConnection {
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             let services = Arc::clone(&self.services);
             let connection_id = self.connection_id;
+            services.captains.disconnect(connection_id);
             handle.spawn(async move { services.detach_connection(connection_id).await });
         }
     }
@@ -1618,6 +1620,9 @@ impl AcpConnection {
         cx.send_request(permission_request)
             .on_receiving_result(move |result| async move {
                 let permission = match result {
+                    Err(error) if services.captains.outlives(&target.session_id, &error) => {
+                        return Ok(())
+                    }
                     Ok(response) => outcome_to_confirmation(&response.outcome).permission,
                     Err(e) => {
                         error!(error = ?e, "permission request failed");

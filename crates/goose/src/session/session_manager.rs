@@ -799,6 +799,23 @@ impl SessionManager {
             .await
     }
 
+    /// Reads, changes and writes the state in one transaction.
+    pub(crate) async fn update_extension_state<S: ExtensionState + Default, R>(
+        &self,
+        session_id: &str,
+        update: impl FnOnce(&mut S) -> R,
+    ) -> Result<R> {
+        let mut outcome = None;
+        self.storage
+            .update_json_column(session_id, "extension_data", |data: &mut ExtensionData| {
+                let mut state = S::from_extension_data(data).unwrap_or_default();
+                let output = update(&mut state);
+                outcome = Some(state.to_extension_data(data).map(|()| output));
+            })
+            .await?;
+        outcome.expect("the update ran")
+    }
+
     /// Reads, changes and writes the selection in one transaction, so
     /// concurrent changes from other connections are not lost.
     pub async fn update_enabled_extensions<R>(
@@ -1102,6 +1119,10 @@ impl SessionStorage {
             .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal);
 
         pool_options.connect_lazy_with(options)
+    }
+
+    pub(crate) fn session_dir(&self) -> &std::path::Path {
+        &self.session_dir
     }
 
     pub fn new(data_dir: PathBuf) -> Self {

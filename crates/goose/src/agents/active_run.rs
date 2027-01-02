@@ -4,6 +4,7 @@ use std::{
 };
 
 use super::services::StateMachineServices;
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 struct ActiveRun {
@@ -26,6 +27,7 @@ pub(crate) enum StartRunError {
 pub struct ActiveRunRegistry {
     runs_by_session: Mutex<HashMap<String, SessionRunState>>,
     services: OnceLock<Weak<StateMachineServices>>,
+    run_ended: Notify,
 }
 
 impl ActiveRunRegistry {
@@ -66,6 +68,27 @@ impl ActiveRunRegistry {
             },
         );
         Ok(())
+    }
+
+    /// Starts the run as soon as the session has no other one.
+    pub(crate) async fn start_run_when_free(
+        &self,
+        session_id: &str,
+        run_id: &str,
+        cancel_token: &CancellationToken,
+    ) {
+        loop {
+            let run_ended = self.run_ended.notified();
+            tokio::pin!(run_ended);
+            run_ended.as_mut().enable();
+            if self
+                .start_prompt_run(session_id, run_id.to_string(), cancel_token.clone())
+                .is_ok()
+            {
+                return;
+            }
+            run_ended.await;
+        }
     }
 
     pub(crate) fn start_live_delegation(
@@ -137,6 +160,7 @@ impl ActiveRunRegistry {
         if !state.live_active {
             runs.remove(session_id);
         }
+        self.run_ended.notify_waiters();
         true
     }
 
@@ -170,6 +194,7 @@ impl ActiveRunRegistry {
             }
         }
         drop(runs);
+        self.run_ended.notify_waiters();
         if let Some(services) = self.services.get().and_then(Weak::upgrade) {
             if let Ok(handle) = tokio::runtime::Handle::try_current() {
                 handle.spawn(async move { services.trim_sessions().await });

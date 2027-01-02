@@ -105,13 +105,20 @@ impl super::AcpConnection {
         )
         .meta(meta);
 
-        let callback_session_manager = Arc::clone(&self.services.session_manager);
+        let callback_services = Arc::clone(&self.services);
         let callback_session_id = session_id.to_string();
         let callback_elicitation_id = elicitation_id.to_string();
         if let Err(error) = cx
             .send_request(CreateElicitationRequestMessage(request))
             .on_receiving_result(move |result| async move {
                 let response = match result {
+                    Err(error)
+                        if callback_services
+                            .captains
+                            .outlives(&callback_session_id, &error) =>
+                    {
+                        return Ok(())
+                    }
                     Ok(response) => elicitation_response_from_acp(response.0),
                     Err(error) => {
                         warn!(
@@ -125,7 +132,7 @@ impl super::AcpConnection {
                 };
 
                 record_acp_elicitation_response(
-                    &callback_session_manager,
+                    &callback_services.session_manager,
                     &callback_session_id,
                     &callback_elicitation_id,
                     response,

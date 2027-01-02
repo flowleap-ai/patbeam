@@ -415,6 +415,7 @@ pub async fn serve_agent_in_process(
 /// a single session store and active-run registry. A test that needs two
 /// clients to see the same server starts one of these instead of one server per
 /// client.
+#[derive(Clone)]
 pub struct TestAcpServer {
     pub services: Arc<goose::agents::StateMachineServices>,
     provider_factory: AcpProviderFactory,

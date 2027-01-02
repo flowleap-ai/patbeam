@@ -343,6 +343,7 @@ pub struct StateMachineServices {
     pub goose_platform: GoosePlatform,
     pub disable_session_naming: bool,
     pub runtime: SessionRuntime,
+    pub captains: crate::captain::Captains,
 
     pub extension_manager: Arc<ExtensionManager>,
     pub platform_extensions: PlatformExtensions,
@@ -602,6 +603,7 @@ impl StateMachineServices {
             goose_platform: config.goose_platform,
             disable_session_naming: config.disable_session_naming,
             runtime: SessionRuntime::new(config.max_sessions),
+            captains: Default::default(),
             hook_manager: config.hooks.unwrap_or_else(|| {
                 crate::hooks::HookManager::load(std::env::current_dir().ok().as_deref())
             }),
@@ -662,6 +664,7 @@ impl StateMachineServices {
                     .attach_client(session_id, latest.client);
                 false
             }
+            None if self.captains.has_run(session_id) => true,
             None => {
                 self.release(session_id).await;
                 true
@@ -736,6 +739,7 @@ impl StateMachineServices {
     /// keeps for it, and cancels its run. Connections that had it open attach again on
     /// their next request.
     pub async fn release_session(&self, session_id: &str) {
+        self.captains.stop_chats(session_id);
         let _lifetime = self.runtime.lock_lifetime(session_id).await;
         self.release(session_id).await;
     }
