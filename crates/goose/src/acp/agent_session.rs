@@ -57,6 +57,9 @@ pub struct AgentSession {
     /// PatBeam patent doctrine + firm style + matter context injected on the first
     /// ACP turn so external CLI agents follow PatBeam's patent rules.
     pub(crate) patent_preamble: Option<String>,
+    /// Which patent office keys this process started with. An agent that resumes a
+    /// conversation does not get the preamble again, and the status in it can be old.
+    patent_key_status: Mutex<Option<String>>,
     is_captain: bool,
 }
 
@@ -71,6 +74,8 @@ impl AgentSession {
         let mut session = Self::open(name, goose_mode, config, agent, saved_session_id).await?;
         session.patent_preamble =
             crate::agents::state_machine::format_acp_patent_preamble(&session.config.work_dir);
+        session.patent_key_status =
+            Mutex::new(Some(crate::agents::state_machine::patent_key_status()));
         Ok(session)
     }
 
@@ -128,6 +133,16 @@ impl AgentSession {
 
     pub(crate) fn is_captain(&self) -> bool {
         self.is_captain
+    }
+
+    pub(crate) fn take_patent_key_status(&self) -> Option<String> {
+        self.patent_key_status.lock().unwrap().take()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_patent_key_status(mut self, status: Option<String>) -> Self {
+        self.patent_key_status = Mutex::new(status);
+        self
     }
 
     #[doc(hidden)]
@@ -194,6 +209,7 @@ impl AgentSession {
             goose_mode: Mutex::new(goose_mode),
             applied_model: Mutex::new(applied_model),
             patent_preamble: None,
+            patent_key_status: Mutex::new(None),
             is_captain: false,
         })
     }

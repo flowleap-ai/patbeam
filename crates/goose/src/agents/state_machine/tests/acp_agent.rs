@@ -57,6 +57,7 @@ struct Setup {
     history: Vec<Message>,
     saved_session_id: Option<&'static str>,
     patent_preamble: Option<String>,
+    patent_key_status: Option<String>,
     captain: bool,
 }
 
@@ -145,6 +146,7 @@ impl Harness {
             )
             .await?
             .with_patent_preamble(setup.patent_preamble)
+            .with_patent_key_status(setup.patent_key_status)
         };
         services
             .providers
@@ -1034,6 +1036,46 @@ async fn a_recipe_that_needs_goose_to_run_tools_is_refused() -> Result<()> {
             .to_string()
             .contains("provider `acp-test` can't support it"),
         "{error}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_agent_that_resumes_is_told_once_which_patent_keys_are_set() -> Result<()> {
+    let status = "<patent-office-keys>\nepo_ops: configured\n</patent-office-keys>";
+    let harness = Harness::open(Setup {
+        mock: MockAgent {
+            capabilities: AgentCapabilities::new().load_session(true),
+            prompts: vec![vec![says("done")], vec![says("second done")]],
+            ..Default::default()
+        },
+        history: vec![
+            Message::user().with_text("check claim 1"),
+            Message::assistant()
+                .with_text("I need an EPO key")
+                .with_inference(InferenceMetadata {
+                    provider: AGENT.to_string(),
+                    requested_model: ACP_CURRENT_MODEL.to_string(),
+                    resolved_model: None,
+                    provider_session_id: Some("saved-session".to_string()),
+                }),
+        ],
+        saved_session_id: Some("saved-session"),
+        patent_preamble: Some("the doctrine it already has".to_string()),
+        patent_key_status: Some(status.to_string()),
+        ..Default::default()
+    })
+    .await?;
+
+    harness.run("I added the key").await?;
+    harness.run("thanks").await?;
+
+    assert_eq!(
+        harness.prompts(),
+        vec![
+            vec![status.to_string(), "I added the key".to_string()],
+            vec!["thanks".to_string()],
+        ]
     );
     Ok(())
 }

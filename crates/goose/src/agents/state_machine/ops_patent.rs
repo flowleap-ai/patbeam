@@ -189,6 +189,10 @@ impl PatentKeyPresence {
     }
 }
 
+pub fn patent_key_status() -> String {
+    PatentKeyPresence::from_config(Config::global()).format_moim_block()
+}
+
 /// Renders PatBeam's patent doctrine, firm house style, per-matter style,
 /// live office-key presence, and matter context for ACP CLI agents that run
 /// their own tool loop and do not consume Goose's system prompt directly.
