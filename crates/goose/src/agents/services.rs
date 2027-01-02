@@ -1109,6 +1109,9 @@ impl StateMachineServices {
         let user_message = user_message.with_generated_id_if_missing();
         let session_manager = self.session_manager.clone();
         let session_id = session_config.id.clone();
+        self.captains
+            .heard(self, &session_id, &user_message)
+            .await?;
 
         let message_text_for_trace = agent_visible_message_text(&user_message);
         if gen_ai_telemetry::capture_message_content() {

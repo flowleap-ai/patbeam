@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { Job, JobState, PersonJobState } from '@patbeam/craft';
 import type { CaptainUpdate } from '@aaif/goose-acp-client';
-import { isWorking, useCaptains } from '../../acp/captains';
+import { isWorking, useCaptains, waitsForUser } from '../../acp/captains';
 import { useOpenQuestions } from '../../acp/openQuestions';
 import type { SessionListItem } from '../../acp/sessions';
 import { AppEvents } from '../../constants/events';
@@ -242,11 +242,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     const timeLabel = formatCompactRelativeTime(meta?.updatedAt);
     const isActive = isCurrentJob && chatId === activeChatId;
     const streamState = streamStates[chatId] ?? 'idle';
-    const needsUser = ledChat !== undefined && isWorking(ledChat) && askingChatIds.has(chatId);
-    const isBusy =
-      streamState === 'streaming' ||
-      streamState === 'loading' ||
-      (ledChat !== undefined && isWorking(ledChat) && !needsUser);
+    const isStreaming = streamState === 'streaming' || streamState === 'loading';
+    const ledChatAsks = ledChat !== undefined && isWorking(ledChat) && askingChatIds.has(chatId);
+    const isBusy = isStreaming || (ledChat !== undefined && isWorking(ledChat) && !ledChatAsks);
+    const needsUser = ledChatAsks || (waitsForUser(captain) && !isStreaming);
+    const status = needsUser ? 'needsYou' : ledChat?.status;
     const isError = streamState === 'error';
     const isUnread = unreadChatIds.has(chatId) && !isActive;
     const isRenaming = renamingChatId === chatId;
@@ -308,14 +308,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               />
               {captain && <ShipWheel className="h-3 w-3 flex-none text-text-tertiary" />}
               <span className="min-w-0 flex-1 truncate">{label}</span>
-              {ledChat && (
+              {status && (
                 <CaptainChatStatus
-                  status={ledChat.status}
-                  needsUser={needsUser}
+                  status={status}
                   className="group-hover/chat:invisible group-focus-within/chat:invisible"
                 />
               )}
-              {timeLabel && !ledChat && (
+              {timeLabel && !status && (
                 <span className="flex-none text-[10px] tabular-nums text-text-tertiary group-hover/chat:invisible group-focus-within/chat:invisible">
                   {timeLabel}
                 </span>

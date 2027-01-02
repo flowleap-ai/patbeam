@@ -3,14 +3,12 @@ import { useIntl } from '../../i18n';
 import { cn } from '../../utils';
 import { captainMessages } from './messages';
 
-/** The state of one of a captain's chats, in words, for its row in the sidebar. */
+/** The state of a captain or of one of its chats, in words, for its row in the sidebar. */
 export function CaptainChatStatus({
   status,
-  needsUser,
   className,
 }: {
-  status: CaptainUpdate['chats'][number]['status'];
-  needsUser: boolean;
+  status: CaptainUpdate['chats'][number]['status'] | 'needsYou';
   className?: string;
 }) {
   const intl = useIntl();
@@ -18,7 +16,7 @@ export function CaptainChatStatus({
     <span
       className={cn(
         'flex-none text-[10px]',
-        needsUser
+        status === 'needsYou'
           ? 'font-medium text-text-warning'
           : status === 'failed' || status === 'interrupted'
             ? 'text-text-danger'
@@ -26,7 +24,7 @@ export function CaptainChatStatus({
         className
       )}
     >
-      {intl.formatMessage(needsUser ? captainMessages.needsYou : captainMessages[status])}
+      {intl.formatMessage(captainMessages[status])}
     </span>
   );
 }

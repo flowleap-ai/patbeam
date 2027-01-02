@@ -19,7 +19,8 @@ use super::run::{
     ids, run, saved_conversation, show_missing, Input, Outcome, RunClient, RunGuard, RunView,
 };
 use super::state::{
-    interruption_report, wake_message, CaptainChat, CaptainState, CaptainStatus, ChatStatus, Wake,
+    interruption_report, is_from_user, wake_message, CaptainChat, CaptainState, CaptainStatus,
+    ChatStatus, Progress, Wake,
 };
 use super::tool_server::ToolServer;
 use crate::agents::state_machine::{
@@ -220,6 +221,30 @@ impl Captains {
         status: CaptainStatus,
     ) -> Result<()> {
         update(services, captain_id, |state| state.status = Some(status)).await
+    }
+
+    /// A message from the user answers what the captain waits for, also when the captain
+    /// does not update its status itself.
+    pub(crate) async fn heard(
+        &self,
+        services: &StateMachineServices,
+        session_id: &str,
+        message: &Message,
+    ) -> Result<()> {
+        if !is_from_user(message) {
+            return Ok(());
+        }
+        let session = services
+            .session_manager
+            .get_session(session_id, false)
+            .await?;
+        let waits = CaptainState::of(&session)
+            .and_then(|state| state.status)
+            .is_some_and(|status| status.progress == Progress::WaitingForUser);
+        if waits {
+            update(services, session_id, |state| state.status = None).await?;
+        }
+        Ok(())
     }
 
     /// Stops a chat, which then reports to its captain that it was stopped.

@@ -42,7 +42,7 @@ function captainReply({ messages }: AiRequest): AiReply {
       {
         tool: 'set_status',
         arguments: amended
-          ? { progress: 'done', summary: 'The response is ready for your check' }
+          ? { progress: 'waiting_for_user', summary: 'The response is ready for your check' }
           : { progress: 'working', summary: 'Claim 1 is being amended' },
       },
     ];
@@ -196,12 +196,16 @@ test('a captain prepares the response to an office action', async ({ goosePage, 
   await expect(page.getByTestId('captain-bar')).toContainText('ready for your check');
   await expect(chat('Amend claim 1')).toContainText('Finished');
   expect(await readFile(join(matterFolder, 'claims.md'), 'utf8')).toBe(AMENDED);
+  await expect(page.getByTestId('captain-bar')).toContainText('Needs you');
+  await expect(chat('Office action response')).toContainText('Needs you');
   await screenshot(page, 'done');
 
   await composer.fill('Now check the formal requirements');
   await composer.press('Enter');
   await expect(chat('Formal check')).toContainText('Working');
   await expect(panel.getByText('I started a chat that checks')).toBeVisible();
+  await expect(page.getByTestId('captain-bar')).not.toContainText('Needs you');
+  await expect(chat('Office action response')).not.toContainText('Needs you');
   await screenshot(page, 'working');
   await page.getByTestId('captain-stop-all').click();
   await expect(chat('Formal check')).toContainText('Stopped');

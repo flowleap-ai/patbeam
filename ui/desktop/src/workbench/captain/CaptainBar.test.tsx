@@ -46,7 +46,9 @@ describe('CaptainBar', () => {
   it('answers the approval of a chat that is not open', async () => {
     const onOpenChat = vi.fn();
     const response = requestAcpPermission(permission('amend'));
-    render(<CaptainBar captainId="captain" captain={CAPTAIN} onOpenChat={onOpenChat} />);
+    render(
+      <CaptainBar captainId="captain" captain={CAPTAIN} isBusy={false} onOpenChat={onOpenChat} />
+    );
 
     expect(screen.getByTestId('captain-needs-you')).toHaveTextContent('Amend claim 1');
     fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
@@ -60,7 +62,9 @@ describe('CaptainBar', () => {
   it('shows one card when the server asks again, and answers the latest request', async () => {
     void requestAcpPermission(permission('amend'));
     const again = requestAcpPermission(permission('amend'));
-    render(<CaptainBar captainId="captain" captain={CAPTAIN} onOpenChat={vi.fn()} />);
+    render(
+      <CaptainBar captainId="captain" captain={CAPTAIN} isBusy={false} onOpenChat={vi.fn()} />
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Allow Once' }));
     await expect(again).resolves.toEqual({ outcome: { outcome: 'selected', optionId: 'yes' } });
@@ -75,7 +79,9 @@ describe('CaptainBar', () => {
     };
     const amend = requestAcpPermission(permission('amend'));
     void requestAcpPermission(permission('search'));
-    render(<CaptainBar captainId="captain" captain={captain} onOpenChat={vi.fn()} />);
+    render(
+      <CaptainBar captainId="captain" captain={captain} isBusy={false} onOpenChat={vi.fn()} />
+    );
 
     const needsYou = screen.getByTestId('captain-needs-you');
     expect(needsYou).toHaveTextContent('Amend claim 1');
@@ -92,20 +98,40 @@ describe('CaptainBar', () => {
 
   it('leaves out the questions of chats it does not lead', () => {
     void requestAcpPermission(permission('unrelated'));
-    render(<CaptainBar captainId="captain" captain={CAPTAIN} onOpenChat={vi.fn()} />);
+    render(
+      <CaptainBar captainId="captain" captain={CAPTAIN} isBusy={false} onOpenChat={vi.fn()} />
+    );
 
     expect(screen.queryByTestId('captain-needs-you')).not.toBeInTheDocument();
   });
 
+  it('shows the whole question of a captain that waits, until it works again', () => {
+    const captain: CaptainUpdate = {
+      chats: [],
+      status: { progress: 'waiting_for_user', summary: 'May I save it as claim-1-draft-v2.md?' },
+    };
+    const bar = (isBusy: boolean) => (
+      <CaptainBar captainId="captain" captain={captain} isBusy={isBusy} onOpenChat={vi.fn()} />
+    );
+    const { rerender } = render(bar(false));
+    expect(screen.getByText('Needs you')).toBeInTheDocument();
+    expect(screen.getByRole('status')).not.toHaveClass('truncate');
+
+    rerender(bar(true));
+    expect(screen.queryByText('Needs you')).not.toBeInTheDocument();
+  });
+
   it('stops all chats, and offers that only while one works', () => {
     const { rerender } = render(
-      <CaptainBar captainId="captain" captain={CAPTAIN} onOpenChat={vi.fn()} />
+      <CaptainBar captainId="captain" captain={CAPTAIN} isBusy={false} onOpenChat={vi.fn()} />
     );
     fireEvent.click(screen.getByTestId('captain-stop-all'));
     expect(stopCaptain).toHaveBeenCalledWith('captain');
 
     const finished = { ...CAPTAIN, chats: CAPTAIN.chats.slice(0, 1) };
-    rerender(<CaptainBar captainId="captain" captain={finished} onOpenChat={vi.fn()} />);
+    rerender(
+      <CaptainBar captainId="captain" captain={finished} isBusy={false} onOpenChat={vi.fn()} />
+    );
     expect(screen.queryByTestId('captain-stop-all')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Claim 1 is being amended');
   });

@@ -23,6 +23,11 @@ export function setCaptainFromSessionInfo(captainId: string, captain: CaptainUpd
   }
 }
 
+/** Whether the captain asked the user something and had no message from them since. */
+export function waitsForUser(captain: CaptainUpdate | undefined): boolean {
+  return captain?.status?.progress === 'waiting_for_user';
+}
+
 /** The server that ran the chats has stopped. A new one marks them the same way when it starts. */
 export function interruptCaptains(): void {
   for (const [captainId, captain] of captains) {

@@ -511,7 +511,12 @@ export const AgentChatSession: React.FC<AgentChatSessionProps> = ({
           ref={captainBarRef}
           className={isCentered ? 'mx-auto w-[calc(100%-1.5rem)] max-w-[736px]' : 'mx-3'}
         >
-          <CaptainBar captainId={sessionId} captain={captain} onOpenChat={onSelectChat} />
+          <CaptainBar
+            captainId={sessionId}
+            captain={captain}
+            isBusy={chatState !== ChatState.Idle}
+            onOpenChat={onSelectChat}
+          />
         </div>
       )}
 

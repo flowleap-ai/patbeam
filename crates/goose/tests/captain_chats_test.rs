@@ -725,6 +725,7 @@ fn a_captain_has_only_its_own_tools() {
                     |_| json!({"progress": "waiting_for_user", "summary": "Which claims?"}),
                 ),
                 Reply::text("Which claims?"),
+                Reply::text("I will look at claim 1."),
             ],
         )])
         .await;
@@ -763,6 +764,9 @@ fn a_captain_has_only_its_own_tools() {
         assert_eq!(window.agent_text(&captain), "Which claims?");
         let status = state(&server, &captain).await.status.unwrap();
         assert_eq!(status.summary, "Which claims?");
+
+        window.say(&captain, "Claim 1").await;
+        assert_eq!(state(&server, &captain).await.status, None);
     });
 }
 
