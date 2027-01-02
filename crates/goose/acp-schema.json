@@ -1299,6 +1299,20 @@
       "x-side": "agent",
       "x-method": "_goose/unstable/session/steer"
     },
+    "StopCaptainRequest_unstable": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "description": "Stop a captain and every chat that it runs. The captain is not woken for the stopped chats.",
+      "x-side": "agent",
+      "x-method": "_goose/unstable/captain/stop"
+    },
     "LiveVoiceAvailabilityRequest_unstable": {
       "type": "object",
       "properties": {
@@ -2065,6 +2079,11 @@
         "acp": {
           "type": "boolean",
           "description": "Whether this provider communicates through ACP.",
+          "default": false
+        },
+        "canBeCaptain": {
+          "type": "boolean",
+          "description": "Whether a chat on this provider can be a captain.",
           "default": false
         },
         "visibleInSetup": {
@@ -7057,6 +7076,19 @@
           "required": [
             "sessionUpdate"
           ]
+        },
+        {
+          "$ref": "#/$defs/CaptainUpdate",
+          "type": "object",
+          "properties": {
+            "sessionUpdate": {
+              "type": "string",
+              "const": "captain_update"
+            }
+          },
+          "required": [
+            "sessionUpdate"
+          ]
         }
       ],
       "description": "Discriminated union of goose-specific session update payloads.\nVariant tag matches ACP's convention (`sessionUpdate: \"<snake_case>\"`).\n\n`discriminator.mapping` is what makes TS codegen (`@hey-api/openapi-ts`)\nemit the correct snake_case tag value even when this enum has a single\nvariant. Add a mapping entry per variant.",
@@ -7066,7 +7098,8 @@
           "usage_update": "#/$defs/SessionUsageUpdate",
           "status_message": "#/$defs/StatusMessageUpdate",
           "message_usage": "#/$defs/MessageUsageUpdate",
-          "live_voice_interaction_ended": "#/$defs/LiveVoiceInteractionEndedUpdate"
+          "live_voice_interaction_ended": "#/$defs/LiveVoiceInteractionEndedUpdate",
+          "captain_update": "#/$defs/CaptainUpdate"
         }
       }
     },
@@ -7281,6 +7314,84 @@
         "outcome"
       ]
     },
+    "CaptainChatDto": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/CaptainChatStatusDto"
+        }
+      },
+      "required": [
+        "sessionId",
+        "title",
+        "status"
+      ]
+    },
+    "CaptainChatStatusDto": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "running",
+        "finished",
+        "failed",
+        "stopped",
+        "interrupted"
+      ]
+    },
+    "CaptainStatusDto": {
+      "type": "object",
+      "properties": {
+        "progress": {
+          "$ref": "#/$defs/CaptainProgressDto"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "progress",
+        "summary"
+      ]
+    },
+    "CaptainProgressDto": {
+      "type": "string",
+      "enum": [
+        "working",
+        "waiting_for_user",
+        "done"
+      ]
+    },
+    "CaptainUpdate": {
+      "type": "object",
+      "properties": {
+        "chats": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptainChatDto"
+          }
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CaptainStatusDto"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "chats"
+      ],
+      "description": "The chats that a captain runs, and what it says about the whole work. Sent in full after\nevery change, and in `_meta.captain` of the captain's session info."
+    },
     "ProviderDeviceCodeNotification_unstable": {
       "type": "object",
       "properties": {
@@ -7488,6 +7599,15 @@
                   ],
                   "description": "Params for _goose/unstable/session/steer",
                   "title": "SteerSessionRequest_unstable"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/StopCaptainRequest_unstable"
+                    }
+                  ],
+                  "description": "Params for _goose/unstable/captain/stop",
+                  "title": "StopCaptainRequest_unstable"
                 },
                 {
                   "allOf": [

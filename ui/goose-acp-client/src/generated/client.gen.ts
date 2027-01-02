@@ -182,6 +182,7 @@ import type {
   SetToolPermissionsResponse_unstable,
   SteerSessionRequest_unstable,
   SteerSessionResponse_unstable,
+  StopCaptainRequest_unstable,
   TestConfigExtensionRequest_unstable,
   TestConfigExtensionResponse_unstable,
   TruncateSessionConversationRequest_unstable,
@@ -395,6 +396,12 @@ export class GooseExtClient {
     return zSteerSessionResponse_unstable.parse(
       raw,
     ) as SteerSessionResponse_unstable;
+  }
+
+  async captainStop_unstable(
+    params: StopCaptainRequest_unstable,
+  ): Promise<void> {
+    await this.conn.request("_goose/unstable/captain/stop", params);
   }
 
   async sessionLiveVoiceAvailability_unstable(

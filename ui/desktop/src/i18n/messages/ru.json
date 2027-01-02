@@ -176,6 +176,72 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "поиск расширений..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, one {# чат работает} few {# чата работают} many {# чатов работают} other {# чата работают}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "Капитан запускает другие чаты в этой задаче и приносит вам их результаты и вопросы. Сам он не открывает и не меняет файлы."
+  },
+  "captain.kind": {
+    "defaultMessage": "Вид чата"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Капитан"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Чат"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Нужен ваш ответ"
+  },
+  "captain.new": {
+    "defaultMessage": "Новый капитан"
+  },
+  "captain.nextQuestion": {
+    "defaultMessage": "Далее ({position} из {total})"
+  },
+  "captain.noService": {
+    "defaultMessage": "Ни один из ваших ИИ-сервисов не может вести другие чаты. Подключите ключ API, локальную модель, Claude Code, Codex, Copilot или Mistral Vibe."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Открыть чат"
+  },
+  "captain.service": {
+    "defaultMessage": "Ведущий ИИ-сервис"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Запустите чат, который ведёт другие: он распределяет работу и приносит вам результаты и вопросы"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "Не удалось изменить настройку капитанов"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Капитаны (бета)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Ошибка"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Готово"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Прерван"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "В очереди"
+  },
+  "captain.status.running": {
+    "defaultMessage": "Работает"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Остановлен"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Остановить все"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "Не удалось остановить капитана"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Настроить"
   },

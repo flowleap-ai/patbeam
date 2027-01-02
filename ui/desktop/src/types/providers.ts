@@ -40,6 +40,7 @@ export type ProviderDetails = {
   provider_type: ProviderType;
   featured: boolean;
   uses_acp: boolean;
+  can_be_captain?: boolean;
   saved_model?: string | null;
 };
 

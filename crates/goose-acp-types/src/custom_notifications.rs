@@ -27,7 +27,8 @@ pub struct GooseSessionNotification {
         "usage_update": "#/$defs/SessionUsageUpdate",
         "status_message": "#/$defs/StatusMessageUpdate",
         "message_usage": "#/$defs/MessageUsageUpdate",
-        "live_voice_interaction_ended": "#/$defs/LiveVoiceInteractionEndedUpdate"
+        "live_voice_interaction_ended": "#/$defs/LiveVoiceInteractionEndedUpdate",
+        "captain_update": "#/$defs/CaptainUpdate"
     }
 }))]
 pub enum GooseSessionUpdate {
@@ -35,6 +36,51 @@ pub enum GooseSessionUpdate {
     StatusMessage(StatusMessageUpdate),
     MessageUsage(MessageUsageUpdate),
     LiveVoiceInteractionEnded(LiveVoiceInteractionEndedUpdate),
+    CaptainUpdate(CaptainUpdate),
+}
+
+/// The chats that a captain runs, and what it says about the whole work. Sent in full after
+/// every change, and in `_meta.captain` of the captain's session info.
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptainUpdate {
+    pub chats: Vec<CaptainChatDto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<CaptainStatusDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptainChatDto {
+    pub session_id: String,
+    pub title: String,
+    pub status: CaptainChatStatusDto,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CaptainChatStatusDto {
+    Queued,
+    Running,
+    Finished,
+    Failed,
+    Stopped,
+    Interrupted,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptainStatusDto {
+    pub progress: CaptainProgressDto,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CaptainProgressDto {
+    Working,
+    WaitingForUser,
+    Done,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

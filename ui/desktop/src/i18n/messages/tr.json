@@ -176,6 +176,72 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "uzantıları ara..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, one {# sohbet çalışıyor} other {# sohbet çalışıyor}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "Kaptan bu işte başka sohbetler başlatır, sonuçlarını ve sorularını size getirir. Kendisi dosya açmaz veya değiştirmez."
+  },
+  "captain.kind": {
+    "defaultMessage": "Sohbet türü"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Kaptan"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Sohbet"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Sizi bekliyor"
+  },
+  "captain.new": {
+    "defaultMessage": "Yeni kaptan"
+  },
+  "captain.nextQuestion": {
+    "defaultMessage": "Sonraki ({position}/{total})"
+  },
+  "captain.noService": {
+    "defaultMessage": "Yapay zekâ hizmetlerinizin hiçbiri diğer sohbetleri yönetemez. Bir API anahtarı, yerel model, Claude Code, Codex, Copilot veya Mistral Vibe bağlayın."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Sohbeti aç"
+  },
+  "captain.service": {
+    "defaultMessage": "Yöneten yapay zekâ hizmeti"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Diğerlerini yöneten bir sohbet başlatın: işi dağıtır, sonuçları ve soruları size getirir"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "Kaptan ayarı değiştirilemedi"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Kaptanlar (beta)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Başarısız"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Tamamlandı"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Yarıda kaldı"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "Sırada"
+  },
+  "captain.status.running": {
+    "defaultMessage": "Çalışıyor"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Durduruldu"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Tümünü durdur"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "Kaptan durdurulamadı"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Yapılandır"
   },

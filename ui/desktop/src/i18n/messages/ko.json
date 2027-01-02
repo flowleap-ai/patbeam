@@ -176,6 +176,72 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "익스텐션 검색..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, other {채팅 #개 작업 중}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "캡틴은 이 작업에서 다른 채팅을 시작하고 그 결과와 질문을 전달합니다. 직접 파일을 열거나 변경하지 않습니다."
+  },
+  "captain.kind": {
+    "defaultMessage": "채팅 종류"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "캡틴"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "채팅"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "확인 필요"
+  },
+  "captain.new": {
+    "defaultMessage": "새 캡틴"
+  },
+  "captain.nextQuestion": {
+    "defaultMessage": "다음 ({position}/{total})"
+  },
+  "captain.noService": {
+    "defaultMessage": "다른 채팅을 이끌 수 있는 AI 서비스가 없습니다. API 키, 로컬 모델, Claude Code, Codex, Copilot 또는 Mistral Vibe를 연결하세요."
+  },
+  "captain.openChat": {
+    "defaultMessage": "채팅 열기"
+  },
+  "captain.service": {
+    "defaultMessage": "이끄는 AI 서비스"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "다른 채팅을 이끄는 채팅을 시작합니다. 작업을 나누고 결과와 질문을 전달합니다"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "캡틴 설정을 변경할 수 없습니다"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "캡틴(베타)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "실패"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "완료됨"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "중단됨"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "대기 중"
+  },
+  "captain.status.running": {
+    "defaultMessage": "작업 중"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "중지됨"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "모두 중지"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "캡틴을 중지할 수 없습니다"
+  },
   "cardButtons.configure": {
     "defaultMessage": "구성"
   },

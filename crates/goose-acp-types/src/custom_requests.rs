@@ -241,6 +241,17 @@ pub struct SteerSessionResponse {
     pub message_id: String,
 }
 
+/// Stop a captain and every chat that it runs. The captain is not woken for the stopped chats.
+#[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema, JsonRpcRequest)]
+#[request(
+    method = "_goose/unstable/captain/stop",
+    response = EmptyResponse
+)]
+#[serde(rename_all = "camelCase")]
+pub struct StopCaptainRequest {
+    pub session_id: String,
+}
+
 /// Ask whether a new or existing chat can enter direct Live voice.
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema, JsonRpcRequest)]
 #[request(
@@ -1959,6 +1970,9 @@ pub struct ProviderInventoryEntryDto {
     /// Whether this provider communicates through ACP.
     #[serde(default)]
     pub acp: bool,
+    /// Whether a chat on this provider can be a captain.
+    #[serde(default)]
+    pub can_be_captain: bool,
     /// Whether this provider should appear in normal provider setup UIs.
     pub visible_in_setup: bool,
     /// Whether this provider is retained only for compatibility.

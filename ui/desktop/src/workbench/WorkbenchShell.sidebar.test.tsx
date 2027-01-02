@@ -100,7 +100,9 @@ vi.mock('./rail/WorkbenchRail', async (importOriginal) => ({
   WorkbenchRail: () => <nav data-testid="workbench-rail" />,
 }));
 
-vi.mock('../components/ConfigContext', () => ({ useConfig: () => ({ extensionsList: [] }) }));
+vi.mock('../components/ConfigContext', () => ({
+  useConfig: () => ({ extensionsList: [], config: {} }),
+}));
 vi.mock('../hooks/useNavigation', () => ({ useNavigation: () => () => undefined }));
 vi.mock('../sessions', () => ({ createSession: vi.fn() }));
 vi.mock('../acp/sessions', () => ({
@@ -162,7 +164,9 @@ describe('WorkbenchShell chat sidebar integration', () => {
 
     expect(screen.getByTestId('workbench-rail')).toBeInTheDocument();
     expect(screen.getByTestId('chat-sidebar')).toBeInTheDocument();
-    expect(screen.getByRole('separator', { name: 'Width of the chat sidebar', hidden: true })).toBeInTheDocument();
+    expect(
+      screen.getByRole('separator', { name: 'Width of the chat sidebar', hidden: true })
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('job-chats-button')).not.toBeInTheDocument();
     expect(screen.getByTestId('sidebar-chat-c1')).toHaveTextContent('Claim 1 novelty vs D1');
     expect(screen.getByTestId('sidebar-chat-c2')).toHaveTextContent('Pre-filing formal check');
@@ -171,9 +175,11 @@ describe('WorkbenchShell chat sidebar integration', () => {
     fireEvent.click(screen.getByTestId('toggle-chat-sidebar-button'));
     expect(screen.queryByTestId('chat-sidebar')).not.toBeInTheDocument();
     expect(screen.getByTestId('job-chats-button')).toBeInTheDocument();
-    expect(JSON.parse(window.localStorage.getItem(CHAT_SIDEBAR_STORAGE_KEY) ?? '{}')).toMatchObject({
-      open: false,
-    });
+    expect(JSON.parse(window.localStorage.getItem(CHAT_SIDEBAR_STORAGE_KEY) ?? '{}')).toMatchObject(
+      {
+        open: false,
+      }
+    );
 
     // Toggle back open via ⌘B
     fireEvent.keyDown(window, { key: 'b', metaKey: true });

@@ -51,6 +51,13 @@ jobs:
               - 'crates/goose/tests/acp_fixtures/**'
               - 'crates/goose/tests/captain_fixtures/**'
               - 'crates/goose/tests/captain_chats_test.rs'
+              - 'ui/desktop/src/acp/**'
+              - 'ui/desktop/src/workbench/agent/**'
+              - 'ui/desktop/src/workbench/captain/**'
+              - 'ui/desktop/src/workbench/sidebar/**'
+              - 'ui/desktop/tests/e2e/captain.spec.ts'
+              - 'ui/desktop/tests/e2e/fixtures.ts'
+              - 'ui/desktop/tests/e2e/scriptedAi.ts'
 
   goose-acp-npm-packages:
     name: goose ACP npm packages
@@ -197,6 +204,54 @@ jobs:
           CARGO_INCREMENTAL: 0
           RUST_MIN_STACK: 8388608
           GOOSE_DISABLE_KEYRING: 1
+
+  captain-desktop-test:
+    name: Captain in the Desktop App
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: changes
+    if: needs.changes.outputs.captain == 'true' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+
+      - name: Install Linux Dependencies
+        run: |
+          sudo apt update -y
+          sudo apt install -y libdbus-1-dev libxcb1-dev xvfb
+
+      - name: Build the engine
+        run: cargo build --locked -p goose-cli --bin goose
+        env:
+          CARGO_INCREMENTAL: 0
+          CARGO_PROFILE_DEV_DEBUG: 0
+
+      - name: Install the desktop app
+        run: |
+          source ../../bin/activate-hermit
+          pnpm install --frozen-lockfile
+          node ../node_modules/electron/install.js
+          pnpm run install:patbeam-mcp
+          npm --prefix ../../packages/patbeam-mcp run build
+        working-directory: ui/desktop
+
+      - name: Run the office action example with a scripted AI
+        run: |
+          source ../../bin/activate-hermit
+          xvfb-run -a -s "-screen 0 1440x900x24" pnpm exec playwright test captain --trace off
+        working-directory: ui/desktop
+        env:
+          GOOSE_BINARY: ${{ github.workspace }}/target/debug/goose
+          ELECTRON_DISABLE_SANDBOX: 1
+
+      - name: Keep the screenshots of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: captain-desktop-test
+          path: ui/desktop/test-results
 
   rust-build-lean:
     name: Build Lean ACP Binary

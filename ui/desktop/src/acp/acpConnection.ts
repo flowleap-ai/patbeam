@@ -7,6 +7,7 @@ import {
 import { createWebSocketStream } from '@agentclientprotocol/sdk/experimental/ws-client';
 import packageJson from '../../package.json';
 import { GOOSE_SERVE_EXITED_USER_MESSAGE } from '../gooseServeLeaseRegistry';
+import { interruptCaptains } from './captains';
 import {
   handleAcpGooseSessionNotification,
   handleAcpProviderDeviceCodeNotification,
@@ -133,7 +134,15 @@ async function getConnection(): Promise<AcpConnection> {
 }
 
 async function openConnection(generation: number): Promise<AcpConnection> {
-  const backend = await window.electron.getAcpConnectionInfo();
+  let backend: Awaited<ReturnType<typeof window.electron.getAcpConnectionInfo>>;
+  try {
+    backend = await window.electron.getAcpConnectionInfo();
+  } catch (error) {
+    if (isGooseServeExitedError(error)) {
+      interruptCaptains();
+    }
+    throw error;
+  }
   if (!backend) {
     throw new Error('ACP URL is not available');
   }

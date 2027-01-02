@@ -176,6 +176,72 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "tìm kiếm tiện ích mở rộng..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, other {# cuộc trò chuyện đang làm việc}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "Đội trưởng bắt đầu các cuộc trò chuyện khác trong công việc này và mang kết quả cùng câu hỏi của chúng đến cho bạn. Đội trưởng không tự mở hay thay đổi tệp."
+  },
+  "captain.kind": {
+    "defaultMessage": "Loại trò chuyện"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Đội trưởng"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Trò chuyện"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Cần bạn"
+  },
+  "captain.new": {
+    "defaultMessage": "Đội trưởng mới"
+  },
+  "captain.nextQuestion": {
+    "defaultMessage": "Tiếp theo ({position}/{total})"
+  },
+  "captain.noService": {
+    "defaultMessage": "Không dịch vụ AI nào của bạn có thể dẫn dắt các cuộc trò chuyện khác. Hãy kết nối khóa API, mô hình cục bộ, Claude Code, Codex, Copilot hoặc Mistral Vibe."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Mở trò chuyện"
+  },
+  "captain.service": {
+    "defaultMessage": "Dịch vụ AI dẫn dắt"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Bắt đầu một cuộc trò chuyện dẫn dắt các cuộc khác: phân công việc và mang kết quả cùng câu hỏi đến cho bạn"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "Không thể thay đổi cài đặt đội trưởng"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Đội trưởng (beta)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Thất bại"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Đã xong"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Bị gián đoạn"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "Đang chờ"
+  },
+  "captain.status.running": {
+    "defaultMessage": "Đang làm việc"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Đã dừng"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Dừng tất cả"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "Không thể dừng đội trưởng"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Cấu hình"
   },

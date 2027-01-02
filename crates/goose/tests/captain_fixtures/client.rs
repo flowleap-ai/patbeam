@@ -1,13 +1,16 @@
 use super::super::fixtures::{map_permission_response, DuplexTransport, TestAcpServer};
 use agent_client_protocol::schema::v1::{
-    CloseSessionRequest, ContentBlock, InitializeRequest, LoadSessionRequest, NewSessionRequest,
-    PromptRequest, RequestPermissionRequest, RequestPermissionResponse, SessionId,
-    SessionNotification, SessionUpdate, StopReason, TextContent,
+    ClientCapabilities, CloseSessionRequest, ContentBlock, InitializeRequest, LoadSessionRequest,
+    NewSessionRequest, PromptRequest, RequestPermissionRequest, RequestPermissionResponse,
+    SessionId, SessionNotification, SessionUpdate, StopReason, TextContent,
 };
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::{Agent, Client, ConnectionTo, Responder};
 use goose::acp::PermissionDecision;
+use goose::custom_notifications::{CaptainUpdate, GooseSessionNotification, GooseSessionUpdate};
+use goose::custom_requests::StopCaptainRequest;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -22,6 +25,7 @@ type Approval = (
 pub struct AppWindow {
     cx: ConnectionTo<Agent>,
     updates: Arc<Mutex<Vec<SessionNotification>>>,
+    captains: Arc<Mutex<HashMap<String, CaptainUpdate>>>,
     approvals: Arc<Mutex<Vec<Approval>>>,
     tasks: [JoinHandle<()>; 2],
 }
@@ -34,10 +38,12 @@ impl AppWindow {
 
     async fn connect(transport: DuplexTransport, server_task: JoinHandle<()>) -> Self {
         let updates = Arc::new(Mutex::new(Vec::new()));
+        let captains = Arc::new(Mutex::new(HashMap::new()));
         let approvals = Arc::new(Mutex::new(Vec::new()));
         let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
         let client_task = tokio::spawn({
             let (updates, approvals) = (Arc::clone(&updates), Arc::clone(&approvals));
+            let captains = Arc::clone(&captains);
             async move {
                 let (outgoing, incoming) = transport.into_parts();
                 let _ = Client
@@ -45,6 +51,16 @@ impl AppWindow {
                     .on_receive_notification(
                         async move |notification: SessionNotification, _cx| {
                             updates.lock().unwrap().push(notification);
+                            Ok(())
+                        },
+                        agent_client_protocol::on_receive_notification!(),
+                    )
+                    .on_receive_notification(
+                        async move |notification: GooseSessionNotification, _cx| {
+                            if let GooseSessionUpdate::CaptainUpdate(update) = notification.update {
+                                let mut captains = captains.lock().unwrap();
+                                captains.insert(notification.session_id, update);
+                            }
                             Ok(())
                         },
                         agent_client_protocol::on_receive_notification!(),
@@ -59,9 +75,12 @@ impl AppWindow {
                     .connect_with(
                         agent_client_protocol::ByteStreams::new(outgoing, incoming),
                         async move |cx: ConnectionTo<Agent>| {
-                            cx.send_request(InitializeRequest::new(ProtocolVersion::V1))
-                                .block_task()
-                                .await?;
+                            let capabilities = json!({"goose": {"customNotifications": true}});
+                            let capabilities = ClientCapabilities::new()
+                                .meta(capabilities.as_object().unwrap().clone());
+                            let initialize = InitializeRequest::new(ProtocolVersion::V1)
+                                .client_capabilities(capabilities);
+                            cx.send_request(initialize).block_task().await?;
                             let _ = ready_tx.send(cx.clone());
                             std::future::pending::<Result<(), agent_client_protocol::Error>>().await
                         },
@@ -72,6 +91,7 @@ impl AppWindow {
         Self {
             cx: ready_rx.await.unwrap(),
             updates,
+            captains,
             approvals,
             tasks: [client_task, server_task],
         }
@@ -126,6 +146,20 @@ impl AppWindow {
             .await
             .unwrap()
             .stop_reason
+    }
+
+    /// What the window was last told about the captain.
+    pub fn captain(&self, captain_id: &str) -> Option<CaptainUpdate> {
+        self.captains.lock().unwrap().get(captain_id).cloned()
+    }
+
+    pub async fn stop_captain(&self, captain_id: &str) {
+        let session_id = captain_id.to_string();
+        self.cx
+            .send_request(StopCaptainRequest { session_id })
+            .block_task()
+            .await
+            .unwrap();
     }
 
     /// The agent's words that this window got for the session.

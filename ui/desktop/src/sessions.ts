@@ -5,6 +5,7 @@ import type { setViewType } from './hooks/useNavigation';
 import type { FixedExtensionEntry } from './components/ConfigContext';
 import { AppEvents } from './constants/events';
 import { acpChatSessionController } from './acp/chatSessionController';
+import type { AcpCaptainOptions } from './acp/sessions';
 import { getConfiguredGooseExtensions, gooseExtensionName } from './acp/extensions';
 import { beginConfiguredRecipeParameterScope } from './acp/recipeParamRequests';
 import { getAcpFeatureCapabilities } from './acp/capabilities';
@@ -31,6 +32,7 @@ interface CreateSessionOptions {
   scheduledJobId?: string;
   extensionConfigs?: ExtensionConfig[];
   allExtensions?: FixedExtensionEntry[];
+  captain?: AcpCaptainOptions;
 }
 
 /**
@@ -123,12 +125,17 @@ async function createAcpSession(
       }
     }
     const gooseExtensions = await resolveGooseExtensions(selectedExtensionConfigs(options));
-    return await acpChatSessionController.createSession(workingDir, gooseExtensions, {
-      recipeId: options?.recipeId,
-      recipeDeeplink: options?.recipeDeeplink,
-      recipeParameterScopeId: configuredParameterScope?.id,
-      scheduledJobId: options?.scheduledJobId,
-    });
+    return await acpChatSessionController.createSession(
+      workingDir,
+      gooseExtensions,
+      {
+        recipeId: options?.recipeId,
+        recipeDeeplink: options?.recipeDeeplink,
+        recipeParameterScopeId: configuredParameterScope?.id,
+        scheduledJobId: options?.scheduledJobId,
+      },
+      options?.captain
+    );
   } finally {
     configuredParameterScope?.finish();
   }

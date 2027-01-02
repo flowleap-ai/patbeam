@@ -18,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import ThemeSelector from '../../GooseSidebar/ThemeSelector';
 import BlockLogoBlack from './icons/block-lockup_black.png';
 import BlockLogoWhite from './icons/block-lockup_white.png';
+import { CaptainSetting } from '../../../workbench/captain/CaptainSetting';
 import TelemetrySettings from './TelemetrySettings';
 import { reportBugUrl, requestFeatureUrl } from '../../../utils/feedbackLinks';
 import { trackSettingToggled } from '../../../utils/analytics';
@@ -447,6 +448,8 @@ export default function AppSettingsSection({ scrollToSection }: AppSettingsSecti
               />
             </div>
           </div>
+
+          <CaptainSetting />
 
           {/* Cost Tracking */}
           {COST_TRACKING_ENABLED && (

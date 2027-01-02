@@ -164,7 +164,9 @@ vi.mock('../components/ChatInputCard', () => ({
   ChatInputCard: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('../components/LoadingGoose', () => ({ default: () => null }));
-vi.mock('../components/ConfigContext', () => ({ useConfig: () => ({ extensionsList: [] }) }));
+vi.mock('../components/ConfigContext', () => ({
+  useConfig: () => ({ extensionsList: [], config: {} }),
+}));
 vi.mock('../hooks/useNavigation', () => ({ useNavigation: () => () => undefined }));
 vi.mock('../sessions', () => ({ createSession: vi.fn() }));
 vi.mock('../acp/sessions', () => ({

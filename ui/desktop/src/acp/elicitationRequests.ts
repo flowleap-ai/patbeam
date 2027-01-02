@@ -5,8 +5,10 @@ import type {
   ElicitationSchema,
 } from '@agentclientprotocol/sdk/unstable';
 import { v7 as uuidv7 } from 'uuid';
+import { elicitationContent } from './adapter/elicitations';
 import { isRecord } from './adapter/shared';
 import { acpChatSessionActions, acpElicitationUserInputRequestId } from './chatSessionStore';
+import { addOpenQuestion, removeOpenQuestion } from './openQuestions';
 
 type SessionScopedFormElicitationRequest = CreateElicitationRequest & {
   mode: 'form';
@@ -22,6 +24,7 @@ export interface AcpElicitationRequest {
 }
 
 interface PendingElicitationRequest {
+  serverId: string | undefined;
   request: AcpElicitationRequest;
   resolve: (response: CreateElicitationResponse) => void;
   timeoutId: ReturnType<typeof setTimeout>;
@@ -47,6 +50,11 @@ export async function requestAcpElicitation(
     requester: typeof requester === 'string' ? requester.trim() || undefined : undefined,
   };
   const key = elicitationRequestKey(elicitationRequest.sessionId, elicitationRequest.id);
+  const serverId =
+    isRecord(goose) && typeof goose.elicitationId === 'string' ? goose.elicitationId : undefined;
+  if (serverId) {
+    dropAskedBefore(elicitationRequest.sessionId, serverId);
+  }
 
   return new Promise<CreateElicitationResponse>((resolve) => {
     const timeoutId = setTimeout(() => {
@@ -56,6 +64,7 @@ export async function requestAcpElicitation(
       }
 
       pendingRequests.delete(key);
+      removeOpenQuestion(key);
       acpChatSessionActions.setElicitationStatus(
         elicitationRequest.sessionId,
         elicitationRequest.id,
@@ -68,9 +77,32 @@ export async function requestAcpElicitation(
       pending.resolve(cancelledElicitationResponse());
     }, ACP_ELICITATION_TIMEOUT_SECONDS * 1000);
 
-    pendingRequests.set(key, { request: elicitationRequest, resolve, timeoutId });
+    pendingRequests.set(key, { serverId, request: elicitationRequest, resolve, timeoutId });
+    addOpenQuestion(key, {
+      sessionId: elicitationRequest.sessionId,
+      content: elicitationContent(elicitationRequest),
+    });
     acpChatSessionActions.applyElicitationRequest(elicitationRequest);
   });
+}
+
+/**
+ * The server asks again when a chat is opened while its question is open. The first request
+ * stays unanswered, because cancelling it would refuse the question.
+ */
+function dropAskedBefore(sessionId: string, serverId: string): void {
+  for (const [key, pending] of pendingRequests) {
+    if (pending.request.sessionId === sessionId && pending.serverId === serverId) {
+      pendingRequests.delete(key);
+      removeOpenQuestion(key);
+      clearTimeout(pending.timeoutId);
+      acpChatSessionActions.setElicitationStatus(sessionId, pending.request.id, 'cancelled');
+      acpChatSessionActions.resolveUserInputRequest(
+        sessionId,
+        acpElicitationUserInputRequestId(pending.request.id)
+      );
+    }
+  }
 }
 
 export function resolveAcpElicitationRequest(
@@ -85,6 +117,7 @@ export function resolveAcpElicitationRequest(
   }
 
   pendingRequests.delete(key);
+  removeOpenQuestion(key);
   clearTimeout(pending.timeoutId);
   acpChatSessionActions.setElicitationStatus(sessionId, elicitationId, 'submitted');
   acpChatSessionActions.resolveUserInputRequest(
@@ -99,6 +132,7 @@ export function cancelAcpElicitationRequestsForSession(sessionId: string): void 
   for (const [key, pending] of pendingRequests) {
     if (pending.request.sessionId === sessionId) {
       pendingRequests.delete(key);
+      removeOpenQuestion(key);
       clearTimeout(pending.timeoutId);
       acpChatSessionActions.setElicitationStatus(sessionId, pending.request.id, 'cancelled');
       pending.resolve(cancelledElicitationResponse());

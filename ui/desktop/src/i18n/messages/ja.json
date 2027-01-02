@@ -176,6 +176,72 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "拡張機能を検索..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, other {# 件のチャットが作業中}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "キャプテンはこのジョブ内で他のチャットを開始し、その結果と質問をお伝えします。自分ではファイルを開いたり変更したりしません。"
+  },
+  "captain.kind": {
+    "defaultMessage": "チャットの種類"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "キャプテン"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "チャット"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "対応が必要"
+  },
+  "captain.new": {
+    "defaultMessage": "新しいキャプテン"
+  },
+  "captain.nextQuestion": {
+    "defaultMessage": "次へ ({position}/{total})"
+  },
+  "captain.noService": {
+    "defaultMessage": "他のチャットを統率できる AI サービスがありません。API キー、ローカルモデル、Claude Code, Codex, Copilot、または Mistral Vibe を接続してください。"
+  },
+  "captain.openChat": {
+    "defaultMessage": "チャットを開く"
+  },
+  "captain.service": {
+    "defaultMessage": "統率する AI サービス"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "他のチャットを統率するチャットを開始します。作業を割り振り、結果と質問をお伝えします"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "キャプテンの設定を変更できませんでした"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "キャプテン（ベータ）"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "失敗"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "完了"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "中断"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "待機中"
+  },
+  "captain.status.running": {
+    "defaultMessage": "作業中"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "停止済み"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "すべて停止"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "キャプテンを停止できませんでした"
+  },
   "cardButtons.configure": {
     "defaultMessage": "設定"
   },

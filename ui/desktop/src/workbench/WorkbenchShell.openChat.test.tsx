@@ -20,7 +20,9 @@ vi.mock('./rail/WorkbenchRail', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./rail/WorkbenchRail')>()),
   WorkbenchRail: () => null,
 }));
-vi.mock('../components/ConfigContext', () => ({ useConfig: () => ({ extensionsList: [] }) }));
+vi.mock('../components/ConfigContext', () => ({
+  useConfig: () => ({ extensionsList: [], config: {} }),
+}));
 vi.mock('../acp/mcp-apps', () => ({ listMcpApps: async () => [] }));
 vi.mock('../acp/permissions', () => ({ listTools: async () => [] }));
 

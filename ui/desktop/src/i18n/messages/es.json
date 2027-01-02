@@ -176,6 +176,72 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "buscar extensiones..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, one {# chat trabajando} other {# chats trabajando}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "Un capitán inicia otros chats en este trabajo y le trae sus resultados y preguntas. No abre ni modifica archivos por sí mismo."
+  },
+  "captain.kind": {
+    "defaultMessage": "Tipo de chat"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Capitán"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Chat"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Le necesita"
+  },
+  "captain.new": {
+    "defaultMessage": "Nuevo capitán"
+  },
+  "captain.nextQuestion": {
+    "defaultMessage": "Siguiente ({position} de {total})"
+  },
+  "captain.noService": {
+    "defaultMessage": "Ninguno de sus servicios de IA puede dirigir otros chats. Conecte una clave de API, un modelo local, Claude Code, Codex, Copilot o Mistral Vibe."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Abrir chat"
+  },
+  "captain.service": {
+    "defaultMessage": "Servicio de IA que dirige"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Inicie un chat que dirige a otros: reparte el trabajo y le trae los resultados y las preguntas"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "No se pudo cambiar el ajuste de capitanes"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Capitanes (beta)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Error"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Terminado"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Interrumpido"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "En cola"
+  },
+  "captain.status.running": {
+    "defaultMessage": "Trabajando"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Detenido"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Detener todo"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "No se pudo detener el capitán"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Configurar"
   },

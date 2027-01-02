@@ -5,8 +5,12 @@ import type {
 import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import { AppEvents } from '../constants/events';
 import { maybeHandlePlatformEvent } from '../utils/platform_events';
+import { getGooseActiveRunId } from './adapter/shared';
 import { toolNotificationEvent } from './adapter/toolNotifications';
+import { setCaptain } from './captains';
 import { acpChatSessionActions, acpChatSessionStore } from './chatSessionStore';
+import { cancelAcpElicitationRequestsForSession } from './elicitationRequests';
+import { cancelAcpPermissionRequestsForSession } from './permissionRequests';
 import { publishLiveVoiceInteractionEnded } from './liveVoiceNotifications';
 
 export function handleAcpSessionNotification(notification: SessionNotification): Promise<void> {
@@ -17,6 +21,13 @@ export function handleAcpSessionNotification(notification: SessionNotification):
       ? notification.update.title
       : undefined;
   acpChatSessionActions.applyAcpSessionNotification(notification);
+  if (
+    notification.update.sessionUpdate === 'session_info_update' &&
+    getGooseActiveRunId(notification.update) === null
+  ) {
+    cancelAcpPermissionRequestsForSession(notification.sessionId);
+    cancelAcpElicitationRequestsForSession(notification.sessionId);
+  }
   maybeHandleLivePlatformEvent(notification);
 
   if (updatedName && updatedName !== sessionNameBeforeNotification) {
@@ -54,6 +65,12 @@ export function handleAcpGooseSessionNotification(
       sessionId: notification.sessionId,
       update: notification.update,
     });
+    return Promise.resolve();
+  }
+
+  if (notification.update.sessionUpdate === 'captain_update') {
+    const { chats, status } = notification.update;
+    setCaptain(notification.sessionId, { chats, status });
     return Promise.resolve();
   }
 

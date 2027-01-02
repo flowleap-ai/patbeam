@@ -90,10 +90,12 @@ impl super::AcpConnection {
             .action_required()
             .elicitation_requester(session_id, elicitation_id)
             .await;
-        if let (Some(requester), Some(serde_json::Value::Object(goose))) =
-            (requester, meta.get_mut("goose"))
-        {
-            goose.insert("elicitationRequester".to_string(), requester.into());
+        if let Some(serde_json::Value::Object(goose)) = meta.get_mut("goose") {
+            // Lets the client tell a question that it is asked again from another one.
+            goose.insert("elicitationId".to_string(), elicitation_id.into());
+            if let Some(requester) = requester {
+                goose.insert("elicitationRequester".to_string(), requester.into());
+            }
         }
 
         let request = CreateElicitationRequest::new(

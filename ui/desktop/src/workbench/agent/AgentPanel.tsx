@@ -15,13 +15,18 @@ import type { AgentSide, Job, Matter, PersonJobState } from '@patbeam/craft';
 import type { MatterFileEntry, MatterFileKind } from '../../matter/types';
 import { AppEvents } from '../../constants/events';
 import { createSession } from '../../sessions';
-import { acpGetSessionListItem, acpListRecentSessions, type SessionListItem } from '../../acp/sessions';
+import {
+  acpGetSessionListItem,
+  acpListRecentSessions,
+  type SessionListItem,
+} from '../../acp/sessions';
 import { formatAcpError } from '../../acp/errors';
 import { toastError } from '../../toasts';
 import { useConfig } from '../../components/ConfigContext';
 import { useNavigation } from '../../hooks/useNavigation';
 import { ChatState } from '../../types/chatState';
 import type { UserInput } from '../../types/message';
+import type { ProviderDetails } from '../../types/providers';
 import type { LiveVoiceController } from '../../liveVoice/useLiveVoice';
 import ChatInput, { type ChatInputAttachment } from '../../components/ChatInput';
 import type { SourceChip } from '../../components/workspace/extractMentionedFiles';
@@ -30,6 +35,7 @@ import { ChatInputCard } from '../../components/ChatInputCard';
 import { useAiProvider } from '../../components/onboarding/AiProviderContext';
 import LoadingGoose from '../../components/LoadingGoose';
 import { cn } from '../../utils';
+import { NewCaptainButton, NewCaptainOptions, useCaptainsEnabled } from '../captain';
 import { ZoomButton } from '../panes/ZoomButton';
 import { AgentChatSession } from './AgentChatSession';
 import { NeedsProviderCard } from './NeedsProviderCard';
@@ -57,7 +63,10 @@ interface AgentPanelProps {
   onHidePanel: () => void;
   onOpenDocument?: (filePath: string, options?: { beside?: boolean }) => void;
   onOpenSourceChip?: (chip: SourceChip, options: { beside: boolean }) => void;
-  onOpenView?: (view: AgentViewDescriptor, options?: { autoOpen?: boolean; beside?: boolean }) => void;
+  onOpenView?: (
+    view: AgentViewDescriptor,
+    options?: { autoOpen?: boolean; beside?: boolean }
+  ) => void;
   onOpenFilesMenu?: () => void;
   /** Copies files from the computer into the matter folder and points this job to them. */
   onAddFiles?: () => void;
@@ -147,6 +156,9 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
   const { extensionsList } = useConfig();
   const setView = useNavigation();
   const aiProvider = useAiProvider();
+  const captainsEnabled = useCaptainsEnabled();
+  const [startsCaptain, setStartsCaptain] = useState(false);
+  const [captainService, setCaptainService] = useState<ProviderDetails | undefined>();
   const [isCreatingChat, setIsCreatingChat] = useState(false);
   const [chatsMenuOpen, setChatsMenuOpen] = useState(false);
   const [sessionTitles, setSessionTitles] = useState<Record<string, string>>({});
@@ -157,6 +169,14 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
   const attemptedTitleIdsRef = useRef<Set<string>>(new Set());
 
   const activeChatId = jobState.activeChatId;
+  const newChatIsCaptain = captainsEnabled && startsCaptain;
+
+  const openNewChat = (isCaptain: boolean) => {
+    setStartsCaptain(isCaptain);
+    setChatsMenuOpen(false);
+    void onSelectJobChat(undefined);
+    requestAnimationFrame(() => newChatInputRef.current?.focus());
+  };
 
   useEffect(() => {
     setJobTitleDraft(job.title);
@@ -265,14 +285,16 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
   const handleStartNewChatSubmit = useCallback(
     async (input: UserInput) => {
       const hasContent = input.msg.trim().length > 0 || input.images.length > 0;
-      if (!hasContent || isCreatingChat) {
+      if (!hasContent || isCreatingChat || (newChatIsCaptain && !captainService)) {
         return;
       }
       setIsCreatingChat(true);
       try {
         const session = await createSession(matterFolder, {
           allExtensions: extensionsList,
+          ...(newChatIsCaptain ? { captain: { provider: captainService?.name } } : {}),
         });
+        setStartsCaptain(false);
         await onRecordJobChat(session.id);
         window.dispatchEvent(new CustomEvent(AppEvents.SESSION_CREATED, { detail: { session } }));
         window.dispatchEvent(
@@ -290,7 +312,14 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
         setIsCreatingChat(false);
       }
     },
-    [extensionsList, isCreatingChat, matterFolder, onRecordJobChat]
+    [
+      captainService,
+      extensionsList,
+      isCreatingChat,
+      matterFolder,
+      newChatIsCaptain,
+      onRecordJobChat,
+    ]
   );
 
   const commitJobTitle = async () => {
@@ -385,11 +414,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              setChatsMenuOpen(false);
-              void onSelectJobChat(undefined);
-              requestAnimationFrame(() => newChatInputRef.current?.focus());
-            }}
+            onClick={() => openNewChat(false)}
             aria-label="New chat"
             title="New chat in this job"
             className="flex h-7 w-7 items-center justify-center rounded-full text-text-tertiary transition-colors hover:bg-background-tertiary hover:text-text-primary"
@@ -397,6 +422,8 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
+
+          {captainsEnabled && <NewCaptainButton onClick={() => openNewChat(true)} />}
 
           {isSidePanel && (
             <>
@@ -457,8 +484,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                 ) : (
                   jobState.chats.map((chatId, idx) => {
                     const isCurrent = chatId === activeChatId;
-                    const label =
-                      resolvedTitle(chatId) || `Chat ${jobState.chats.length - idx}`;
+                    const label = resolvedTitle(chatId) || `Chat ${jobState.chats.length - idx}`;
                     return (
                       <button
                         key={chatId}
@@ -520,6 +546,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                 noAutoSubmit={session.noAutoSubmit}
                 liveVoice={liveVoice}
                 onSessionTitleChange={handleSessionTitleChange}
+                onSelectChat={onSelectJobChat}
                 onOpenDocument={onOpenDocument}
                 onOpenSourceChip={onOpenSourceChip}
                 onOpenView={onOpenView}
@@ -579,30 +606,46 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                 description="You can open documents and check the basis of claims without it."
               />
             ) : (
-              <ChatInputCard>
-                <ChatInput
-                  inputRef={newChatInputRef}
-                  sessionId={null}
-                  handleSubmit={handleStartNewChatSubmit}
-                  chatState={isCreatingChat ? ChatState.LoadingConversation : ChatState.Idle}
-                  hasActiveRun={false}
-                  onStop={() => {}}
-                  initialValue=""
-                  setView={setView}
-                  totalTokens={0}
-                  accumulatedInputTokens={0}
-                  accumulatedOutputTokens={0}
-                  droppedFiles={[]}
-                  onFilesProcessed={() => {}}
-                  messages={[]}
-                  disableAnimation={true}
-                  workingDir={matterFolder}
-                  onWorkingDirChange={noopWorkingDirChange}
-                  hideDirectoryAndBranch={true}
-                  appendAttachment={appendAttachment}
-                  onAppendAttachmentConsumed={onAppendAttachmentConsumed}
-                />
-              </ChatInputCard>
+              <>
+                {captainsEnabled && (
+                  <NewCaptainOptions
+                    isCaptain={startsCaptain}
+                    onIsCaptainChange={setStartsCaptain}
+                    service={captainService}
+                    onServiceChange={setCaptainService}
+                  />
+                )}
+                <ChatInputCard>
+                  <ChatInput
+                    inputRef={newChatInputRef}
+                    sessionId={null}
+                    {...(newChatIsCaptain && captainService
+                      ? {
+                          sessionProvider: captainService.name,
+                          sessionModel: captainService.metadata.configured_model ?? null,
+                        }
+                      : {})}
+                    handleSubmit={handleStartNewChatSubmit}
+                    chatState={isCreatingChat ? ChatState.LoadingConversation : ChatState.Idle}
+                    hasActiveRun={false}
+                    onStop={() => {}}
+                    initialValue=""
+                    setView={setView}
+                    totalTokens={0}
+                    accumulatedInputTokens={0}
+                    accumulatedOutputTokens={0}
+                    droppedFiles={[]}
+                    onFilesProcessed={() => {}}
+                    messages={[]}
+                    disableAnimation={true}
+                    workingDir={matterFolder}
+                    onWorkingDirChange={noopWorkingDirChange}
+                    hideDirectoryAndBranch={true}
+                    appendAttachment={appendAttachment}
+                    onAppendAttachmentConsumed={onAppendAttachmentConsumed}
+                  />
+                </ChatInputCard>
+              </>
             )}
 
             {isCreatingChat && (

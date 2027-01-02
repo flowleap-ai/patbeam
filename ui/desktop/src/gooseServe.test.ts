@@ -132,7 +132,7 @@ describe('startGooseServe', () => {
   });
 
   it.skipIf(process.platform === 'win32')(
-    'gives goose the login PATH, then the inherited PATH, then the bundle',
+    'gives goose the login PATH, then the inherited PATH, then the bundle and the launchers',
     async () => {
       const tempDir = makeTempDir();
       const loginDir = path.join(tempDir, 'login');
@@ -176,7 +176,7 @@ describe('startGooseServe', () => {
 
       try {
         expect(await waitForFileLines(recordPath)).toEqual([
-          `${loginDir}:/usr/bin:${inheritedDir}:/usr/bin:/bin:${bundleDir}`,
+          `${loginDir}:/usr/bin:${inheritedDir}:/usr/bin:/bin:${bundleDir}:${path.resolve('src/bin')}`,
           path.join(loginDir, 'dup'),
           path.join(bundleDir, 'bundled-only'),
         ]);

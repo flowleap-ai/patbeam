@@ -1,5 +1,8 @@
 use std::path::PathBuf;
 
+use goose_acp_types::custom_notifications::{
+    CaptainChatDto, CaptainChatStatusDto, CaptainProgressDto, CaptainStatusDto, CaptainUpdate,
+};
 use indexmap::IndexMap;
 use rmcp::model::Role;
 use schemars::JsonSchema;
@@ -60,6 +63,37 @@ pub enum Progress {
 pub struct CaptainStatus {
     pub progress: Progress,
     pub summary: String,
+}
+
+impl From<&CaptainState> for CaptainUpdate {
+    fn from(state: &CaptainState) -> Self {
+        Self {
+            chats: state
+                .chats
+                .iter()
+                .map(|chat| CaptainChatDto {
+                    session_id: chat.session_id.clone(),
+                    title: chat.title.clone(),
+                    status: match chat.status {
+                        ChatStatus::Queued => CaptainChatStatusDto::Queued,
+                        ChatStatus::Running => CaptainChatStatusDto::Running,
+                        ChatStatus::Finished => CaptainChatStatusDto::Finished,
+                        ChatStatus::Failed => CaptainChatStatusDto::Failed,
+                        ChatStatus::Stopped => CaptainChatStatusDto::Stopped,
+                        ChatStatus::Interrupted => CaptainChatStatusDto::Interrupted,
+                    },
+                })
+                .collect(),
+            status: state.status.as_ref().map(|status| CaptainStatusDto {
+                progress: match status.progress {
+                    Progress::Working => CaptainProgressDto::Working,
+                    Progress::WaitingForUser => CaptainProgressDto::WaitingForUser,
+                    Progress::Done => CaptainProgressDto::Done,
+                },
+                summary: status.summary.clone(),
+            }),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

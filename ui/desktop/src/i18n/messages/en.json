@@ -176,6 +176,72 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "search extensions..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count,plural,one{# chat working} other{# chats working}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "A captain starts other chats in this job and brings you their results and questions. It does not open or change files itself."
+  },
+  "captain.kind": {
+    "defaultMessage": "Kind of chat"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Captain"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Chat"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Needs you"
+  },
+  "captain.new": {
+    "defaultMessage": "New captain"
+  },
+  "captain.nextQuestion": {
+    "defaultMessage": "Next ({position} of {total})"
+  },
+  "captain.noService": {
+    "defaultMessage": "None of your AI services can lead other chats. Connect an API key, a local model, Claude Code, Codex, Copilot or Mistral Vibe."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Open chat"
+  },
+  "captain.service": {
+    "defaultMessage": "AI service that leads"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Start a chat that leads others: it hands out the work and brings you their results and questions"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "Couldn't change the Captains setting"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Captains (beta)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Failed"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Finished"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Interrupted"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "Queued"
+  },
+  "captain.status.running": {
+    "defaultMessage": "Working"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Stopped"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Stop all"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "Couldn't stop the captain"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Configure"
   },

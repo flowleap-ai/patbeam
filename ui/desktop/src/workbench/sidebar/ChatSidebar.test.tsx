@@ -1,7 +1,9 @@
-import { useRef } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useRef, type ReactElement } from 'react';
+import { act, fireEvent, render as renderBare, screen } from '@testing-library/react';
+import { IntlTestWrapper } from '../../i18n/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Job, PersonJobState } from '@patbeam/craft';
+import { setCaptain } from '../../acp/captains';
 import { AppEvents } from '../../constants/events';
 import { PanelResizeHandle } from '../panes/PanelResizeHandle';
 import {
@@ -14,6 +16,8 @@ import {
   useChatSidebarState,
   type ChatSessionMeta,
 } from './index';
+
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: IntlTestWrapper });
 
 const JOBS: Job[] = [
   {
@@ -39,7 +43,10 @@ const JOB_STATES: Record<string, PersonJobState> = {
 
 const SESSION_META: Record<string, ChatSessionMeta> = {
   c1: { title: 'Claim 1 novelty vs D1', updatedAt: new Date(Date.now() - 30_000).toISOString() },
-  c2: { title: 'Basis check: Shore A', updatedAt: new Date(Date.now() - 15 * 60_000).toISOString() },
+  c2: {
+    title: 'Basis check: Shore A',
+    updatedAt: new Date(Date.now() - 15 * 60_000).toISOString(),
+  },
   c3: {
     title: 'Pre-filing formal check',
     updatedAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
@@ -107,6 +114,46 @@ describe('ChatSidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reply to Art. 94(3)' }));
     expect(screen.queryByTestId('sidebar-chat-c1')).not.toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
+  });
+
+  it('lists the chats of a captain under it, with their state', () => {
+    setCaptain('c1', {
+      chats: [
+        { sessionId: 'c2', title: 'Basis check', status: 'running' },
+        { sessionId: 'led', title: 'Compare with D1', status: 'finished' },
+      ],
+    });
+    const onSelectChat = vi.fn();
+    render(
+      <ChatSidebar
+        matterName="EP 21 000 000.0"
+        jobs={JOBS}
+        activeJobId="j1"
+        activeChatId="c1"
+        jobStates={JOB_STATES}
+        sessionMetaById={SESSION_META}
+        open={true}
+        onClose={vi.fn()}
+        onSelectChat={onSelectChat}
+        onNewChat={vi.fn()}
+        onRenameChat={vi.fn(async () => undefined)}
+        onRemoveChat={vi.fn(async () => undefined)}
+      />
+    );
+    const order = screen
+      .getAllByTestId(/^sidebar-chat-(c\d|led)$/)
+      .map((element) => element.dataset.testid);
+    expect(order).toEqual([
+      'sidebar-chat-c1',
+      'sidebar-chat-c2',
+      'sidebar-chat-led',
+      'sidebar-chat-c3',
+    ]);
+    expect(screen.getByTestId('sidebar-chat-led')).toHaveTextContent('Finished');
+    expect(screen.getByTestId('sidebar-chat-c2')).toHaveTextContent('Working');
+    fireEvent.click(screen.getByTestId('sidebar-chat-led'));
+    expect(onSelectChat).toHaveBeenCalledWith('j1', 'led');
+    setCaptain('c1', { chats: [] });
   });
 
   it('filters chats live via search and clears with Escape', () => {

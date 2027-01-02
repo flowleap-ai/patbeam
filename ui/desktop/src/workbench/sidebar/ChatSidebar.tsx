@@ -8,14 +8,19 @@ import {
   Pencil,
   Plus,
   Search,
+  ShipWheel,
   SquarePen,
   Trash2,
   X,
 } from 'lucide-react';
 import type { Job, JobState, PersonJobState } from '@patbeam/craft';
+import type { CaptainUpdate } from '@aaif/goose-acp-client';
+import { isWorking, useCaptains, waitsForUser } from '../../acp/captains';
+import { useOpenQuestions } from '../../acp/openQuestions';
 import type { SessionListItem } from '../../acp/sessions';
 import { AppEvents } from '../../constants/events';
 import { cn } from '../../utils';
+import { CaptainChatStatus } from '../captain';
 import { formatCompactRelativeTime } from './chatSidebarState';
 
 export interface ChatSessionMeta {
@@ -93,6 +98,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   const [newJobTitle, setNewJobTitle] = useState('');
   const [streamStates, setStreamStates] = useState<Record<string, StreamState>>({});
   const [unreadChatIds, setUnreadChatIds] = useState<ReadonlySet<string>>(() => new Set());
+  const captains = useCaptains();
+  const openQuestions = useOpenQuestions();
+  const askingChatIds = useMemo(
+    () => new Set([...openQuestions.values()].map((question) => question.sessionId)),
+    [openQuestions]
+  );
   const searchInputRef = useRef<HTMLInputElement>(null);
   const activeChatIdRef = useRef(activeChatId);
   activeChatIdRef.current = activeChatId;
@@ -100,9 +111,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
   useEffect(() => {
     const handleStatusUpdate = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{ sessionId?: string; streamState?: StreamState }>
-      ).detail;
+      const detail = (event as CustomEvent<{ sessionId?: string; streamState?: StreamState }>)
+        .detail;
       if (!detail?.sessionId || !detail.streamState) {
         return;
       }
@@ -114,11 +124,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         current[sessionId] === streamState ? current : { ...current, [sessionId]: streamState }
       );
 
-      if (
-        prev === 'streaming' &&
-        streamState === 'idle' &&
-        activeChatIdRef.current !== sessionId
-      ) {
+      if (prev === 'streaming' && streamState === 'idle' && activeChatIdRef.current !== sessionId) {
         setUnreadChatIds((current) => {
           if (current.has(sessionId)) return current;
           const next = new Set(current);
@@ -182,13 +188,22 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
   const jobSections = useMemo(() => {
     return jobs.map((job) => {
-      const chats = jobStates[job.id]?.chats ?? [];
+      const recorded = jobStates[job.id]?.chats ?? [];
+      const ledChats = new Map(
+        recorded.flatMap((chatId) =>
+          (captains.get(chatId)?.chats ?? []).map((chat) => [chat.sessionId, chat] as const)
+        )
+      );
+      // A chat that was opened is recorded for the job too, but it stands under its captain.
+      const chats = recorded.filter((chatId) => !ledChats.has(chatId));
       const jobMatches = isSearching && job.title.toLowerCase().includes(normalizedQuery);
       const visibleChats = isSearching
         ? chats.filter((chatId, idx) => {
             if (jobMatches) return true;
             const title = sessionMetaById[chatId]?.title || `Chat ${chats.length - idx}`;
-            return title.toLowerCase().includes(normalizedQuery);
+            return [title, ...(captains.get(chatId)?.chats ?? []).map((chat) => chat.title)].some(
+              (candidate) => candidate.toLowerCase().includes(normalizedQuery)
+            );
           })
         : chats;
       return {
@@ -196,9 +211,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         allChats: chats,
         visibleChats,
         jobMatches,
+        ledChatsWork: [...ledChats.values()].some(isWorking),
       };
     });
-  }, [jobs, jobStates, isSearching, normalizedQuery, sessionMetaById]);
+  }, [jobs, jobStates, isSearching, normalizedQuery, sessionMetaById, captains]);
 
   const totalMatches = useMemo(
     () =>
@@ -208,6 +224,153 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       ),
     [jobSections]
   );
+
+  const renderChat = (
+    jobId: string,
+    chatId: string,
+    jobChats: readonly string[],
+    ledChat?: CaptainUpdate['chats'][number]
+  ): React.ReactNode => {
+    const isCurrentJob = jobId === activeJobId;
+    const captain = captains.get(chatId);
+    const originalIndex = jobChats.indexOf(chatId);
+    const meta = sessionMetaById[chatId];
+    const label =
+      meta?.title ||
+      ledChat?.title ||
+      `Chat ${Math.max(1, jobChats.length - Math.max(0, originalIndex))}`;
+    const timeLabel = formatCompactRelativeTime(meta?.updatedAt);
+    const isActive = isCurrentJob && chatId === activeChatId;
+    const streamState = streamStates[chatId] ?? 'idle';
+    const isStreaming = streamState === 'streaming' || streamState === 'loading';
+    const ledChatAsks = ledChat !== undefined && isWorking(ledChat) && askingChatIds.has(chatId);
+    const isBusy = isStreaming || (ledChat !== undefined && isWorking(ledChat) && !ledChatAsks);
+    const needsUser = ledChatAsks || (waitsForUser(captain) && !isStreaming);
+    const status = needsUser ? 'needsYou' : ledChat?.status;
+    const isError = streamState === 'error';
+    const isUnread = unreadChatIds.has(chatId) && !isActive;
+    const isRenaming = renamingChatId === chatId;
+
+    const row = (
+      <li className="group/chat relative list-none">
+        {isRenaming ? (
+          <div className="flex items-center gap-1.5 rounded-lg bg-background-primary px-2 py-1 ring-1 ring-border-inverse">
+            <input
+              type="text"
+              value={renameDraft}
+              autoFocus
+              aria-label="Rename chat"
+              onChange={(event) => setRenameDraft(event.target.value)}
+              onBlur={() => void commitRename(chatId)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void commitRename(chatId);
+                } else if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setRenamingChatId(null);
+                }
+              }}
+              className="w-full min-w-0 bg-transparent text-xs text-text-primary outline-none"
+            />
+          </div>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => onSelectChat(jobId, chatId)}
+              onDoubleClick={() => startRename(chatId, label)}
+              aria-current={isActive ? 'page' : undefined}
+              data-testid={`sidebar-chat-${chatId}`}
+              className={cn(
+                'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
+                isActive
+                  ? 'bg-background-tertiary font-medium text-text-primary'
+                  : 'text-text-secondary hover:bg-background-tertiary/60 hover:text-text-primary'
+              )}
+            >
+              <span
+                aria-label={
+                  isBusy ? 'Working' : isError ? 'Error' : isUnread ? 'Finished' : undefined
+                }
+                className={cn(
+                  'h-1.5 w-1.5 flex-none rounded-full',
+                  isBusy
+                    ? 'animate-pulse bg-text-info'
+                    : isError
+                      ? 'bg-text-danger'
+                      : isUnread
+                        ? 'bg-text-success'
+                        : isActive
+                          ? 'bg-text-primary/50'
+                          : 'border border-border-primary'
+                )}
+              />
+              {captain && <ShipWheel className="h-3 w-3 flex-none text-text-tertiary" />}
+              <span className="min-w-0 flex-1 truncate">{label}</span>
+              {status && (
+                <CaptainChatStatus
+                  status={status}
+                  className="group-hover/chat:invisible group-focus-within/chat:invisible"
+                />
+              )}
+              {timeLabel && !status && (
+                <span className="flex-none text-[10px] tabular-nums text-text-tertiary group-hover/chat:invisible group-focus-within/chat:invisible">
+                  {timeLabel}
+                </span>
+              )}
+            </button>
+
+            <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover/chat:opacity-100 group-focus-within/chat:opacity-100">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  startRename(chatId, label);
+                }}
+                aria-label={`Rename ${label}`}
+                title="Rename chat"
+                className="flex h-5 w-5 items-center justify-center rounded-md bg-background-primary/90 text-text-tertiary hover:bg-background-primary hover:text-text-primary"
+              >
+                <Pencil className="h-3 w-3" />
+              </button>
+              {!ledChat && (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void onRemoveChat(jobId, chatId);
+                  }}
+                  aria-label={`Remove ${label}`}
+                  title="Remove chat from job"
+                  className="flex h-5 w-5 items-center justify-center rounded-md bg-background-primary/90 text-text-tertiary hover:bg-background-primary hover:text-text-danger"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </li>
+    );
+    const ledChats = captain?.chats ?? [];
+    return (
+      <React.Fragment key={chatId}>
+        {row}
+        {ledChats.length > 0 && (
+          <li className="list-none">
+            <ul
+              role="list"
+              aria-label={label}
+              className="ml-3 flex flex-col gap-0.5 border-l border-border-secondary pl-1"
+            >
+              {ledChats.map((chat) => renderChat(jobId, chat.sessionId, jobChats, chat))}
+            </ul>
+          </li>
+        )}
+      </React.Fragment>
+    );
+  };
 
   if (!open || hidden) {
     return null;
@@ -294,18 +457,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             </p>
           ) : (
             <ul role="list" className="flex flex-col gap-2">
-              {jobSections.map(({ job, allChats, visibleChats, jobMatches }) => {
+              {jobSections.map(({ job, allChats, visibleChats, jobMatches, ledChatsWork }) => {
                 if (isSearching && visibleChats.length === 0 && !jobMatches) {
                   return null;
                 }
                 const isCollapsed = !isSearching && collapsedJobIds.has(job.id);
                 const isCurrentJob = job.id === activeJobId;
                 const hasHiddenWorking =
-                  isCollapsed && allChats.some((id) => streamStates[id] === 'streaming');
-                const hasHiddenUnread =
                   isCollapsed &&
-                  !hasHiddenWorking &&
-                  allChats.some((id) => unreadChatIds.has(id));
+                  (ledChatsWork || allChats.some((id) => streamStates[id] === 'streaming'));
+                const hasHiddenUnread =
+                  isCollapsed && !hasHiddenWorking && allChats.some((id) => unreadChatIds.has(id));
 
                 return (
                   <li key={job.id} className="list-none" data-testid={`sidebar-job-${job.id}`}>
@@ -370,121 +532,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                             No chats yet
                           </li>
                         ) : (
-                          visibleChats.map((chatId) => {
-                            const originalIndex = allChats.indexOf(chatId);
-                            const meta = sessionMetaById[chatId];
-                            const label =
-                              meta?.title ||
-                              `Chat ${Math.max(1, allChats.length - Math.max(0, originalIndex))}`;
-                            const timeLabel = formatCompactRelativeTime(meta?.updatedAt);
-                            const isActive = isCurrentJob && chatId === activeChatId;
-                            const streamState = streamStates[chatId] ?? 'idle';
-                            const isWorking =
-                              streamState === 'streaming' || streamState === 'loading';
-                            const isError = streamState === 'error';
-                            const isUnread = unreadChatIds.has(chatId) && !isActive;
-                            const isRenaming = renamingChatId === chatId;
-
-                            return (
-                              <li key={chatId} className="group/chat relative list-none">
-                                {isRenaming ? (
-                                  <div className="flex items-center gap-1.5 rounded-lg bg-background-primary px-2 py-1 ring-1 ring-border-inverse">
-                                    <input
-                                      type="text"
-                                      value={renameDraft}
-                                      autoFocus
-                                      aria-label="Rename chat"
-                                      onChange={(event) => setRenameDraft(event.target.value)}
-                                      onBlur={() => void commitRename(chatId)}
-                                      onKeyDown={(event) => {
-                                        if (event.key === 'Enter') {
-                                          event.preventDefault();
-                                          void commitRename(chatId);
-                                        } else if (event.key === 'Escape') {
-                                          event.preventDefault();
-                                          setRenamingChatId(null);
-                                        }
-                                      }}
-                                      className="w-full min-w-0 bg-transparent text-xs text-text-primary outline-none"
-                                    />
-                                  </div>
-                                ) : (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => onSelectChat(job.id, chatId)}
-                                      onDoubleClick={() => startRename(chatId, label)}
-                                      aria-current={isActive ? 'page' : undefined}
-                                      data-testid={`sidebar-chat-${chatId}`}
-                                      className={cn(
-                                        'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
-                                        isActive
-                                          ? 'bg-background-tertiary font-medium text-text-primary'
-                                          : 'text-text-secondary hover:bg-background-tertiary/60 hover:text-text-primary'
-                                      )}
-                                    >
-                                      <span
-                                        aria-label={
-                                          isWorking
-                                            ? 'Working'
-                                            : isError
-                                              ? 'Error'
-                                              : isUnread
-                                                ? 'Finished'
-                                                : undefined
-                                        }
-                                        className={cn(
-                                          'h-1.5 w-1.5 flex-none rounded-full',
-                                          isWorking
-                                            ? 'animate-pulse bg-text-info'
-                                            : isError
-                                              ? 'bg-text-danger'
-                                              : isUnread
-                                                ? 'bg-text-success'
-                                                : isActive
-                                                  ? 'bg-text-primary/50'
-                                                  : 'border border-border-primary'
-                                        )}
-                                      />
-                                      <span className="min-w-0 flex-1 truncate">{label}</span>
-                                      {timeLabel && (
-                                        <span className="flex-none text-[10px] tabular-nums text-text-tertiary group-hover/chat:invisible group-focus-within/chat:invisible">
-                                          {timeLabel}
-                                        </span>
-                                      )}
-                                    </button>
-
-                                    <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover/chat:opacity-100 group-focus-within/chat:opacity-100">
-                                      <button
-                                        type="button"
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          startRename(chatId, label);
-                                        }}
-                                        aria-label={`Rename ${label}`}
-                                        title="Rename chat"
-                                        className="flex h-5 w-5 items-center justify-center rounded-md bg-background-primary/90 text-text-tertiary hover:bg-background-primary hover:text-text-primary"
-                                      >
-                                        <Pencil className="h-3 w-3" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          void onRemoveChat(job.id, chatId);
-                                        }}
-                                        aria-label={`Remove ${label}`}
-                                        title="Remove chat from job"
-                                        className="flex h-5 w-5 items-center justify-center rounded-md bg-background-primary/90 text-text-tertiary hover:bg-background-primary hover:text-text-danger"
-                                      >
-                                        <Trash2 className="h-3 w-3" />
-                                      </button>
-                                    </div>
-                                  </>
-                                )}
-                              </li>
-                            );
-                          })
+                          visibleChats.map((chatId) => renderChat(job.id, chatId, allChats))
                         )}
                       </ul>
                     )}

@@ -176,6 +176,72 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "rechercher des extensions..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, one {# discussion en cours} other {# discussions en cours}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "Un capitaine lance d’autres discussions dans ce travail et vous rapporte leurs résultats et leurs questions. Il n’ouvre et ne modifie aucun fichier lui-même."
+  },
+  "captain.kind": {
+    "defaultMessage": "Type de discussion"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Capitaine"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Discussion"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Votre réponse est attendue"
+  },
+  "captain.new": {
+    "defaultMessage": "Nouveau capitaine"
+  },
+  "captain.nextQuestion": {
+    "defaultMessage": "Suivante ({position} sur {total})"
+  },
+  "captain.noService": {
+    "defaultMessage": "Aucun de vos services d’IA ne peut diriger d’autres discussions. Connectez une clé API, un modèle local, Claude Code, Codex, Copilot ou Mistral Vibe."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Ouvrir la discussion"
+  },
+  "captain.service": {
+    "defaultMessage": "Service d’IA qui dirige"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Lancez une discussion qui en dirige d’autres : elle répartit le travail et vous rapporte les résultats et les questions"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "Impossible de modifier le réglage des capitaines"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Capitaines (bêta)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Échec"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Terminé"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Interrompu"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "En attente"
+  },
+  "captain.status.running": {
+    "defaultMessage": "En cours"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Arrêté"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Tout arrêter"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "Impossible d’arrêter le capitaine"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Configurer"
   },

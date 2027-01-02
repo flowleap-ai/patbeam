@@ -56,6 +56,7 @@ fn inventory_entry_to_dto(entry: ProviderInventoryEntry) -> ProviderInventoryEnt
         provider_type: format!("{:?}", entry.provider_type),
         featured: entry.featured,
         acp: entry.acp,
+        can_be_captain: entry.can_be_captain,
         visible_in_setup: entry.visible_in_setup,
         deprecated: entry.deprecated,
         replacement: entry.replacement,

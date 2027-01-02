@@ -176,6 +176,72 @@
   "bottomMenuExtensionSelection.searchExtensions": {
     "defaultMessage": "cari sambungan..."
   },
+  "captain.chatsWorking": {
+    "defaultMessage": "{count, plural, other {# sembang sedang bekerja}}"
+  },
+  "captain.introduction": {
+    "defaultMessage": "Kapten memulakan sembang lain dalam tugasan ini dan membawa hasil serta soalannya kepada anda. Kapten tidak membuka atau mengubah fail sendiri."
+  },
+  "captain.kind": {
+    "defaultMessage": "Jenis sembang"
+  },
+  "captain.kindCaptain": {
+    "defaultMessage": "Kapten"
+  },
+  "captain.kindChat": {
+    "defaultMessage": "Sembang"
+  },
+  "captain.needsYou": {
+    "defaultMessage": "Memerlukan anda"
+  },
+  "captain.new": {
+    "defaultMessage": "Kapten baharu"
+  },
+  "captain.nextQuestion": {
+    "defaultMessage": "Seterusnya ({position} daripada {total})"
+  },
+  "captain.noService": {
+    "defaultMessage": "Tiada perkhidmatan AI anda yang boleh memimpin sembang lain. Sambungkan kunci API, model setempat, Claude Code, Codex, Copilot atau Mistral Vibe."
+  },
+  "captain.openChat": {
+    "defaultMessage": "Buka sembang"
+  },
+  "captain.service": {
+    "defaultMessage": "Perkhidmatan AI yang memimpin"
+  },
+  "captain.setting.description": {
+    "defaultMessage": "Mulakan sembang yang memimpin sembang lain: ia mengagihkan kerja dan membawa hasil serta soalan"
+  },
+  "captain.setting.failed": {
+    "defaultMessage": "Tidak dapat mengubah tetapan kapten"
+  },
+  "captain.setting.title": {
+    "defaultMessage": "Kapten (beta)"
+  },
+  "captain.status.failed": {
+    "defaultMessage": "Gagal"
+  },
+  "captain.status.finished": {
+    "defaultMessage": "Selesai"
+  },
+  "captain.status.interrupted": {
+    "defaultMessage": "Terganggu"
+  },
+  "captain.status.queued": {
+    "defaultMessage": "Dalam giliran"
+  },
+  "captain.status.running": {
+    "defaultMessage": "Sedang bekerja"
+  },
+  "captain.status.stopped": {
+    "defaultMessage": "Dihentikan"
+  },
+  "captain.stopAll": {
+    "defaultMessage": "Hentikan semua"
+  },
+  "captain.stopFailed": {
+    "defaultMessage": "Tidak dapat menghentikan kapten"
+  },
   "cardButtons.configure": {
     "defaultMessage": "Konfigurasi"
   },
