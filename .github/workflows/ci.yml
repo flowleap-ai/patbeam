@@ -18,6 +18,7 @@ jobs:
     outputs:
       docs-only: ${{ steps.filter.outputs.docs-only }}
       code: ${{ steps.filter.outputs.code }}
+      captain: ${{ steps.filter.outputs.captain }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -31,6 +32,19 @@ jobs:
               - 'documentation/**'
             code:
               - '!documentation/**'
+            captain:
+              - '.github/workflows/ci.yml'
+              - 'crates/goose/src/captain/**'
+              - 'crates/goose/src/acp/server.rs'
+              - 'crates/goose/src/acp/server/captain_runs.rs'
+              - 'crates/goose/src/acp/server/elicitation.rs'
+              - 'crates/goose/src/acp/server/load_session.rs'
+              - 'crates/goose/src/agents/active_run.rs'
+              - 'crates/goose/src/agents/services.rs'
+              - 'crates/goose/src/agents/session_runtime.rs'
+              - 'crates/goose/tests/acp_fixtures/**'
+              - 'crates/goose/tests/captain_fixtures/**'
+              - 'crates/goose/tests/captain_chats_test.rs'
 
   goose-acp-npm-packages:
     name: goose ACP npm packages
@@ -146,6 +160,35 @@ jobs:
           cargo test --locked
         working-directory: crates
         env:
+          RUST_MIN_STACK: 8388608
+          GOOSE_DISABLE_KEYRING: 1
+
+  captain-tests:
+    name: Captain Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    needs: changes
+    if: needs.changes.outputs.captain == 'true' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+
+      - name: Install Linux Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt update -y
+          sudo apt install -y libdbus-1-dev libxcb1-dev
+
+      - name: Test the chats of a captain
+        run: cargo test --locked -p goose --test captain_chats_test
+        env:
+          CARGO_INCREMENTAL: 0
           RUST_MIN_STACK: 8388608
           GOOSE_DISABLE_KEYRING: 1
 

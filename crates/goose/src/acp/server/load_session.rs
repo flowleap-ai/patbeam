@@ -375,6 +375,7 @@ impl AcpConnection {
         debug!(?args, "load session request");
 
         let session_id_str = args.session_id.0.to_string();
+        let loading = self.services.captains.loading(&session_id_str).await;
 
         let mut session = self
             .services
@@ -411,6 +412,7 @@ impl AcpConnection {
                 .as_ref()
                 .is_some_and(has_unapplied_tool_confirmation_response);
         let extension_results = self.prepare_acp_session(cx, &session).await?;
+        let replayed_messages = session.conversation.take();
         self.pending_providers.lock().await.remove(&session_id_str);
         self.register_acp_session(session_id_str.clone()).await;
         let backend = self
@@ -419,7 +421,7 @@ impl AcpConnection {
             .await
             .internal_err_ctx("Failed to get provider while loading ACP session")?;
         if let Backend::Provider(provider) = &backend {
-            resume_saved_provider_session(provider, session.conversation.as_ref()).await;
+            resume_saved_provider_session(provider, replayed_messages.as_ref()).await;
         }
         session = self
             .services
@@ -450,6 +452,10 @@ impl AcpConnection {
         response = response.meta(meta);
 
         let is_subagent = session.session_type == SessionType::SubAgent;
+        if !is_subagent {
+            self.join_captain_run(&session, loading, replayed_messages.as_ref())
+                .await;
+        }
         let already_running = self.runs().agent_run_id(&session_id_str).is_some();
         // An agent session has no turn to resume, so the client would see a run start and stop.
         let runs_on_agent = matches!(backend, Backend::Agent(_));

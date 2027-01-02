@@ -140,6 +140,16 @@ impl SessionRuntime {
             .collect()
     }
 
+    /// The connection the session currently talks to.
+    pub(crate) fn latest_connection(&self, session_id: &str) -> Option<u64> {
+        self.attachments
+            .lock()
+            .expect("session runtime poisoned")
+            .get(session_id)
+            .and_then(|connections| connections.last())
+            .map(|(connection, _)| *connection)
+    }
+
     pub(super) fn session_names(
         &self,
         session_id: &str,
