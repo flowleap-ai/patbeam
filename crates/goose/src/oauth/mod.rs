@@ -22,7 +22,8 @@ use tokio::sync::{oneshot, Mutex};
 use tracing::warn;
 
 const CALLBACK_TEMPLATE: &str = include_str!("oauth_callback.html");
-const CLIENT_METADATA_URL: &str = "https://goose-docs.ai/oauth/client-metadata.json";
+const CLIENT_NAME: &str = "PatBeam";
+const CLIENT_METADATA_URL: &str = "https://www.flowleap.co/oauth/patbeam/client-metadata.json";
 const DEFAULT_OAUTH_CALLBACK_TIMEOUT_SECS: u64 = 300;
 const OAUTH_CALLBACK_TIMEOUT_ENV: &str = "GOOSE_OAUTH_CALLBACK_TIMEOUT_SECONDS";
 
@@ -271,7 +272,7 @@ fn build_authorization_request(
     mcp_server_url: &str,
     previously_granted_scopes: &[String],
 ) -> AuthorizationRequest {
-    let mut request = AuthorizationRequest::new(redirect_uri).with_client_name("goose");
+    let mut request = AuthorizationRequest::new(redirect_uri).with_client_name(CLIENT_NAME);
     match static_client {
         Some(client) => {
             request = request.with_preregistered_client(client.client_id.clone());
@@ -746,7 +747,19 @@ mod tests {
             request.client_metadata_url.as_deref(),
             Some(CLIENT_METADATA_URL)
         );
+        assert_eq!(request.client_name.as_deref(), Some("PatBeam"));
         assert!(request.scopes.is_empty());
+    }
+
+    #[test]
+    fn published_client_metadata_matches_the_app() {
+        let document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../docs/oauth/patbeam/client-metadata.json"
+        ))
+        .unwrap();
+
+        assert_eq!(document["client_id"], CLIENT_METADATA_URL);
+        assert_eq!(document["client_name"], CLIENT_NAME);
     }
 
     #[test]
