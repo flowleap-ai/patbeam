@@ -1,16 +1,23 @@
 import {
-  OFFICE_CONNECTOR_HELP,
   ToolError,
   createConnectors,
   dpmaTools,
   officeTools,
   toolInputJsonSchema,
+  type ConnectorProvider,
   type Connectors,
   type ToolAccess,
   type ToolDefinition,
 } from '@flowleap/connectors';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { createPatBeamHost, hasProviderKeys, type Env, type PatBeamHostOptions } from './host.js';
+import {
+  OFFICE_KEY_SETUP,
+  createPatBeamHost,
+  hasProviderKeys,
+  type Env,
+  type PatBeamHostOptions,
+  watchMissingKeys,
+} from './host.js';
 
 export interface McpToolEntry {
   readonly name: string;
@@ -83,23 +90,35 @@ export function formatOfficeToolResult(toolName: string, output: unknown): CallT
   };
 }
 
-function helpForAccess(access?: ToolAccess): Record<string, unknown> | undefined {
-  if (!access || access === 'none') return undefined;
-  const entry = (OFFICE_CONNECTOR_HELP as Record<string, unknown>)[access];
-  if (entry && typeof entry === 'object') {
-    return entry as Record<string, unknown>;
-  }
-  if (access === 'dpma') {
-    return {
-      provider: 'dpma',
-      envVars: ['DPMA_CONNECT_PLUS_USERNAME', 'DPMA_CONNECT_PLUS_PASSWORD'],
-      note: 'Configure your firm DPMAconnectPlus credentials in PatBeam Settings -> Extensions -> PatBeam Patent Data.',
-    };
-  }
-  return undefined;
+const KEYS_LOCATION =
+  'PatBeam Settings -> Patent Data (keys are stored in the system keychain). Do not ask for or accept keys in the chat.';
+
+/**
+ * The connectors report a missing EPO key as INTERNAL_ERROR, as an error row inside a
+ * successful answer, or as "no events found". Each reads as a fault or a clean zero, so the
+ * bridge answers for a missing key itself.
+ */
+function formatMissingKey(toolName: string, provider: ConnectorProvider): CallToolResult {
+  const setup = OFFICE_KEY_SETUP[provider];
+  return {
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({
+          tool: toolName,
+          code: 'api_key_missing',
+          message: `No ${setup?.name ?? provider} key is set, so this call could not get its data. This is not a "not found" answer.`,
+          provider,
+          ...(setup ? { signup: setup.signupUrl } : {}),
+          hint: `The user can add the key in ${KEYS_LOCATION}`,
+        }),
+      },
+    ],
+  };
 }
 
-export function formatOfficeToolError(toolName: string, err: unknown, access?: ToolAccess): CallToolResult {
+export function formatOfficeToolError(toolName: string, err: unknown): CallToolResult {
   if (err instanceof ToolError) {
     const payload: Record<string, unknown> = {
       tool: toolName,
@@ -115,10 +134,7 @@ export function formatOfficeToolError(toolName: string, err: unknown, access?: T
       err.status === 401 ||
       err.status === 403;
     if (isKeyError) {
-      const help = helpForAccess(access);
-      if (help) payload.setupGuide = help;
-      payload.hint =
-        'Configure free direct-to-office API keys in PatBeam Settings -> Extensions -> PatBeam Patent Data (stored in OS keyring). Do not paste keys in chat.';
+      payload.hint = `The user can check or replace the key in ${KEYS_LOCATION}`;
     }
     return {
       isError: true,
@@ -149,12 +165,29 @@ function wrapDefinition(def: ToolDefinition, connectors: Connectors): McpToolEnt
         }
       : undefined,
     async call(args, signal) {
+      const missing = new Set<ConnectorProvider>();
       try {
         const parsed = def.input.parse(args ?? {});
-        const output = await def.handler(parsed, { connectors, signal });
-        return formatOfficeToolResult(def.name, output);
+        // The connectors retry for several seconds without the key, so do not wait for them.
+        let reportOwnKey: (result: CallToolResult) => void = () => {};
+        const ownKeyMissing = new Promise<CallToolResult>((resolve) => {
+          reportOwnKey = resolve;
+        });
+        const answer = watchMissingKeys(
+          (provider) => {
+            missing.add(provider);
+            if (provider === def.access) {
+              reportOwnKey(formatMissingKey(def.name, provider));
+            }
+          },
+          async () => def.handler(parsed, { connectors, signal })
+        ).then((output) => formatOfficeToolResult(def.name, output));
+        return await Promise.race([ownKeyMissing, answer]);
       } catch (err) {
-        return formatOfficeToolError(def.name, err, def.access);
+        const [provider, ...others] = missing;
+        return provider && others.length === 0
+          ? formatMissingKey(def.name, provider)
+          : formatOfficeToolError(def.name, err);
       }
     },
   };

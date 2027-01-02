@@ -10,6 +10,7 @@ pub const DEFAULT_EXTENSION: &str = "developer";
 pub const DEFAULT_EXTENSION_TIMEOUT: u64 = 300;
 pub const DEFAULT_EXTENSION_DESCRIPTION: &str = "";
 pub const DEFAULT_DISPLAY_NAME: &str = "Developer";
+const PATENT_DATA_EXTENSION: &str = "patbeam-patent-data";
 const EXTENSIONS_CONFIG_KEY: &str = "extensions";
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -255,6 +256,50 @@ fn apply_saved_transport_settings(
     *envs = Envs::new(values);
 }
 
+pub(crate) fn is_patent_data_extension(config: &ExtensionConfig) -> bool {
+    config.key() == name_to_key(PATENT_DATA_EXTENSION)
+}
+
+/// The patent data extension of a session with the office keys that Settings lists now, or
+/// `None` if the session is up to date. A session keeps the extension as it was when the
+/// session started, so it does not see a key that the user saved or removed later. The key
+/// list is only taken from a saved entry that runs the same command.
+pub(crate) fn patent_data_with_saved_keys(
+    config: &Config,
+    selected: &[ExtensionConfig],
+) -> Option<ExtensionConfig> {
+    let mut updated = selected
+        .iter()
+        .find(|extension| is_patent_data_extension(extension))?
+        .clone();
+    let saved = get_extensions_map_with_config(config)
+        .into_values()
+        .find(|entry| is_patent_data_extension(&entry.config))?
+        .config;
+    let (
+        ExtensionConfig::External(TransportConfig::Stdio {
+            cmd,
+            args,
+            env_keys,
+            ..
+        }),
+        ExtensionConfig::External(TransportConfig::Stdio {
+            cmd: saved_cmd,
+            args: saved_args,
+            env_keys: saved_env_keys,
+            ..
+        }),
+    ) = (&mut updated, saved)
+    else {
+        return None;
+    };
+    if *cmd != saved_cmd || *args != saved_args || *env_keys == saved_env_keys {
+        return None;
+    }
+    *env_keys = saved_env_keys;
+    Some(updated)
+}
+
 fn set_extension_with_config(config: &Config, entry: ExtensionEntry) {
     let key = entry.config.key();
     with_raw_extensions_mapping(config, |_| ExtensionMutation::Upsert(key, Box::new(entry)));
@@ -456,6 +501,7 @@ mod tests {
     use std::fmt;
     use std::sync::{Arc, Mutex};
     use tempfile::NamedTempFile;
+    use test_case::test_case;
     use tracing::{Event, Level, Subscriber};
     use tracing_subscriber::layer::SubscriberExt;
 
@@ -502,6 +548,41 @@ mod tests {
         ];
         assert!(add_extensions(&config, &entries).is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), original);
+    }
+
+    fn patent_data(cmd: &str, env_keys: &[&str]) -> ExtensionConfig {
+        serde_json::from_value(serde_json::json!({
+            "type": "stdio",
+            "name": PATENT_DATA_EXTENSION,
+            "cmd": cmd,
+            "args": [],
+            "env_keys": env_keys,
+        }))
+        .unwrap()
+    }
+
+    #[test_case(&[], Some(&["EPO_CLIENT_ID"]); "a saved key is added")]
+    #[test_case(&["EPO_CLIENT_ID", "USPTO_ODP_API_KEY"], Some(&["EPO_CLIENT_ID"]); "a removed key is dropped")]
+    #[test_case(&["EPO_CLIENT_ID"], None; "nothing changed")]
+    fn a_session_gets_the_saved_patent_keys(before: &[&str], after: Option<&[&str]>) {
+        let _env = env_lock::lock_env([("EXTENSIONS", None::<&str>)]);
+        let (config, _file, _secrets) = test_config("extensions: {}\n");
+        set_extension_with_config(
+            &config,
+            ExtensionEntry {
+                enabled: true,
+                config: patent_data("patbeam-mcp", &["EPO_CLIENT_ID"]),
+            },
+        );
+        assert_eq!(
+            patent_data_with_saved_keys(&config, &[patent_data("patbeam-mcp", before)]),
+            after.map(|keys| patent_data("patbeam-mcp", keys))
+        );
+        assert_eq!(
+            patent_data_with_saved_keys(&config, &[patent_data("other-command", before)]),
+            None,
+            "another command does not get the keys"
+        );
     }
 
     fn read_extensions(config: &Config) -> Mapping {

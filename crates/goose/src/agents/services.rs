@@ -37,8 +37,9 @@ use crate::agents::types::{
 };
 use crate::agents::AgentEvent;
 use crate::captain::CaptainState;
+use crate::config::extensions::{name_to_key, patent_data_with_saved_keys};
+use crate::config::get_extension_by_name;
 use crate::config::permission::PermissionManager;
-use crate::config::{extensions::name_to_key, get_extension_by_name};
 use crate::config::{Config, GooseMode};
 use crate::conversation::message::{ActionRequiredData, Message, MessageContent};
 use crate::permission::permission_inspector::PermissionInspector;
@@ -815,6 +816,23 @@ impl StateMachineServices {
             .await
     }
 
+    /// Brings the patent office keys that the user saved or removed in Settings into a chat
+    /// that is already open. Only for use between turns.
+    async fn refresh_patent_keys(&self, session_id: &str) -> Result<()> {
+        let mut session = self.session_manager.get_session(session_id, false).await?;
+        let updated =
+            crate::session::EnabledExtensionsState::from_extension_data(&session.extension_data)
+                .and_then(|state| patent_data_with_saved_keys(Config::global(), &state.extensions));
+        if let Some(updated) = updated {
+            self.extension_manager.select(session_id, updated).await?;
+            session = self.session_manager.get_session(session_id, false).await?;
+        }
+        self.providers
+            .release_if_patent_keys_changed(&session)
+            .await;
+        Ok(())
+    }
+
     /// Never builds the backend, so the question does not start an agent.
     async fn runs_on_agent(&self, session: &Session) -> bool {
         match self.providers.pinned(session).await {
@@ -1338,6 +1356,7 @@ impl StateMachineServices {
     ) -> Result<BoxStream<'_, Result<AgentEvent>>> {
         let session_manager = self.session_manager.clone();
         let session_id = session_config.id.clone();
+        self.refresh_patent_keys(&session_id).await?;
         let backend = self.backend(&session_id).await?;
         let model_config = self.effective_model_config_for_session(&session_id).await?;
 
@@ -1411,8 +1430,9 @@ impl StateMachineServices {
                             && stamp.provider_session_id == remote_session_id
                     })
                 });
+                let patent_key_status = agent.take_patent_key_status();
                 let handoff_memo = if knows_the_conversation {
-                    None
+                    patent_key_status
                 } else {
                     let memo = bounded_handoff_memo(
                         messages,
@@ -1894,6 +1914,82 @@ mod tests {
                 .configs()
                 .is_empty(),
             "the agent runs its MCP servers itself"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn an_open_chat_gets_a_patent_key_saved_after_it_started() -> Result<()> {
+        let patent_data = |env_keys: &[&str]| {
+            serde_json::json!({
+                "type": "stdio",
+                "name": "patbeam-patent-data",
+                "cmd": "patbeam-mcp",
+                "args": [],
+                "env_keys": env_keys,
+                "enabled": true,
+            })
+        };
+        let saved = serde_json::json!({ "patbeampatentdata": patent_data(&["USPTO_ODP_API_KEY"]) });
+        let _env = env_lock::lock_env([
+            ("EXTENSIONS", Some(saved.to_string())),
+            ("USPTO_ODP_API_KEY", Some("new-key".to_string())),
+        ]);
+        let data_dir = tempfile::tempdir()?;
+        let services = StateMachineServices::with_config(StateMachineServicesConfig::new(
+            Arc::new(SessionManager::new(data_dir.path().to_path_buf())),
+            Arc::new(PermissionManager::new(data_dir.path().to_path_buf())),
+            None,
+            true,
+            GoosePlatform::GooseCli,
+        ));
+        let sessions = &services.session_manager;
+        let id = sessions
+            .create_session(
+                data_dir.path().to_path_buf(),
+                "open".into(),
+                crate::session::SessionType::User,
+                GooseMode::Auto,
+            )
+            .await?
+            .id;
+        let before: ExtensionConfig = serde_json::from_value(patent_data(&[]))?;
+        sessions
+            .update_enabled_extensions(&id, |selected| *selected = vec![before.clone()])
+            .await?;
+        sessions
+            .update(&id)
+            .provider_name("test-effort")
+            .apply()
+            .await?;
+        services
+            .providers
+            .set_backend(
+                &id,
+                Backend::Provider(Arc::new(EffortProvider::new(EffortOutcome::Applied))),
+            )
+            .await;
+        services.providers.remember_patent_data(&id, &[before]);
+
+        services.refresh_patent_keys(&id).await?;
+
+        let session = sessions.get_session(&id, false).await?;
+        let after: ExtensionConfig = serde_json::from_value(patent_data(&["USPTO_ODP_API_KEY"]))?;
+        assert_eq!(selection(&session), vec![after]);
+        assert!(
+            services.providers.pinned(&session).await.is_none(),
+            "an agent that started without the key is stopped"
+        );
+        let handed_over = services.providers.extensions(&session).await;
+        assert_eq!(
+            crate::acp::extension_configs_to_mcp_servers(&handed_over),
+            [oi_kit_acp::client::McpServer::Stdio {
+                name: "patbeam-patent-data".to_string(),
+                command: "patbeam-mcp".to_string(),
+                args: vec![],
+                env: vec![("USPTO_ODP_API_KEY".to_string(), "new-key".to_string())],
+            }],
+            "the next agent starts its tools with the key"
         );
         Ok(())
     }
