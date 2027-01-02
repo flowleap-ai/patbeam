@@ -18,6 +18,8 @@ export const BasisSourceFileSchema = z.object({
   markedAt: IsoTimestampSchema,
 });
 
+const KeySchema = z.string().regex(/^[0-9a-f]{32}$/);
+
 const PassageSchema = z.object({
   sheet: z.number().int().positive().optional(),
   documentParagraph: z.number().int().positive().optional(),
@@ -26,16 +28,26 @@ const PassageSchema = z.object({
 
 export const BasisChoiceFileSchema = PassageSchema.extend({
   document: RelativePathSchema,
-  key: z.string().regex(/^[0-9a-f]{32}$/),
+  key: KeySchema,
+  paragraphKey: KeySchema.optional(),
   sha256: Sha256Schema,
   more: z.array(PassageSchema).max(9).optional(),
   chosenAt: IsoTimestampSchema,
 });
 
+/**
+ * One choice for each addition of each document, the newest. A shared folder can add a copy of a
+ * file when two people save at the same time.
+ */
+export function newestChoices<T extends z.infer<typeof BasisChoiceFileSchema>>(choices: readonly T[]): T[] {
+  const oldestFirst = [...choices].sort((a, b) => Date.parse(a.chosenAt) - Date.parse(b.chosenAt));
+  return [...new Map(oldestFirst.map((choice) => [`${choice.key}\n${choice.document}`, choice])).values()];
+}
+
 export const BasisAnswerFileSchema = z.object({
   document: RelativePathSchema,
   sha256: Sha256Schema,
-  keys: z.array(BasisChoiceFileSchema.shape.key).min(1).max(5000),
+  keys: z.array(KeySchema).min(1).max(5000),
   /** The pages that had no text in the question. */
   unreadSheets: z.array(z.number().int().positive()).max(10_000),
   /** The answer as it came. Nothing of it shows before `readBasisAnswer` checks it. */

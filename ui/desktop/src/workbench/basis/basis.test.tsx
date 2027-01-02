@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type BasisItem, buildRedlineModel } from '@patbeam/craft';
+import { type BasisItem, type BasisSource, buildRedlineModel } from '@patbeam/craft';
 import { docxRedlineOf } from '../../matter/docxReview';
 import type { HistoryVersion } from '../../history/historyTypes';
 import type { MatterBasis, MatterBasisChoice, MatterElectronAPI } from '../../matter/types';
@@ -115,8 +115,13 @@ describe('a Word file with no tracked changes', () => {
   };
   const loadAccepted = async () => docxRedlineOf(buildRedlineModel(ACCEPTED));
 
-  async function openAccepted(versions: HistoryVersion[], listFileHistory = async () => versions) {
+  async function openAccepted(
+    versions: HistoryVersion[],
+    listFileHistory = async () => versions,
+    choices: MatterBasisChoice[] = []
+  ) {
     const basis = await makeBasis({
+      choices,
       files: {
         loadBytes: async (file: string) => (file === SOURCE_PATH ? FILED : ACCEPTED),
       } as unknown as BasisContextValue['files'],
@@ -154,6 +159,21 @@ describe('a Word file with no tracked changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Basis' }));
     expect(screen.getByText('No staged changes')).toBeInTheDocument();
     expect(document.querySelector('mark')).toBeNull();
+  });
+
+  it('says that the chosen passages are kept while no version is chosen', async () => {
+    const sha256 = await sha256Of(FILED);
+    const choice = {
+      document: CLAIMS_PATH,
+      key: 'f'.repeat(32),
+      sha256,
+      quote: 'the housing',
+      chosenAt: '2026-12-20T10:00:00Z',
+    };
+    const list = await openAccepted([version('first', 'saved')], undefined, [choice]);
+    await waitFor(() => expect(list).toHaveTextContent('You chose a passage for 1 addition.'));
+    await choose(list, 'first');
+    await waitFor(() => expect(list).not.toHaveTextContent('You chose a passage'));
   });
 
   it('counts the open tracked changes of a version as amendments, unless it was filed', async () => {
@@ -314,6 +334,27 @@ describe('the "Basis" list of the review pane', () => {
     expect(basis.removeChoice).toHaveBeenCalledWith(choosing);
   });
 
+  it('lists a choice with no row, and lets the person show or remove it', async () => {
+    const basis = await makeBasis();
+    const choice: MatterBasisChoice = {
+      document: CLAIMS_PATH,
+      key: 'f'.repeat(32),
+      sha256: basis.source?.sha256 ?? '',
+      quote: 'coupled to the controller (16)',
+      chosenAt: '2026-12-20T10:00:00Z',
+    };
+    const { rerender } = render(pane({ ...basis, choices: [choice] }));
+    await openList();
+    const lost = await screen.findByRole('region', { name: 'Chosen passages with no row' });
+    expect(lost).toHaveTextContent('1 passage that you chose is not used now');
+    fireEvent.click(within(lost).getByRole('button', { name: 'Show' }));
+    expect(basis.showPlace).toHaveBeenCalledWith({ quote: choice.quote });
+    fireEvent.click(within(lost).getByRole('button', { name: 'Remove' }));
+    expect(basis.removeChoice).toHaveBeenCalledWith({ document: CLAIMS_PATH, key: choice.key });
+    rerender(pane(basis));
+    await waitFor(() => expect(lost).not.toBeInTheDocument());
+  });
+
   it('shows each chosen passage in the row, in the table and in the message', async () => {
     const basis = await makeBasis({ makeTable: vi.fn(async () => false) });
     const { rerender } = render(<IntlTestWrapper>{pane(basis)}</IntlTestWrapper>);
@@ -417,6 +458,25 @@ describe('the "Basis" list of the review pane', () => {
         text: '2. The layer of claim 1.',
       },
     ];
+    const result = {
+      ok: true as const,
+      items,
+      uncompared: ['(26)', '(10)', '(26)'].map((text) => ({
+        paraId: 'p',
+        changeIds: ['3'],
+        text,
+      })),
+      renumbering: { claims: [{ from: 3, to: 2 }], references: 1, changeIds: ['4'] },
+      lostChoices: [],
+      unreadSheets: [],
+      hasOcrText: false,
+      language: 'en' as const,
+    };
+    const source: BasisSource = {
+      markedSha256: 'a',
+      sha256: 'a',
+      text: { kind: 'pdf', pages: [] },
+    };
     const basis = await makeBasis();
     render(
       <BasisList
@@ -424,20 +484,8 @@ describe('the "Basis" list of the review pane', () => {
         documentPath={CLAIMS_PATH}
         state={{
           status: 'done',
-          checked: null,
-          result: {
-            ok: true,
-            items,
-            uncompared: ['(26)', '(10)', '(26)'].map((text) => ({
-              paraId: 'p',
-              changeIds: ['3'],
-              text,
-            })),
-            renumbering: { claims: [{ from: 3, to: 2 }], references: 1, changeIds: ['4'] },
-            unreadSheets: [],
-            hasOcrText: false,
-            language: 'en',
-          },
+          checked: { model: buildRedlineModel(CLAIMS), source, result },
+          result,
         }}
         ocr="idle"
         currentIndex={null}

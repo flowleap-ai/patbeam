@@ -68,6 +68,9 @@ The check compares words. It never says that an amendment is allowed. That decis
 - **The mark is in `.patbeam/basis/source.json`,** not in `matter.json` as first planned. `matter.json` accepts no unknown field, so an older PatBeam could not open a matter with the mark. Each chosen passage is its own file, so two people in a shared folder do not write over each other.
 - **"Mark as filed" is also in the empty "Basis" list,** for the PDF that is open beside the claims.
 - **A chosen passage belongs to one version of the application.** After the marked file changes, the check stops. After a new mark, the old choices do not show.
+- **A chosen passage stays when only the number of its claim changes** (added on 2027-01-01). The choice keeps the ID that Word gives the paragraph. For a choice from before this change, or a file with no such IDs, PatBeam uses the tracked change of the number. It never guesses: if a choice fits two claims with the same words, or its own claim is gone, it goes to none.
+- **No choice is lost in silence.** A choice with no row, or with words that the text does not have now, is listed above the rows with "Show" and "Remove". The notes of the basis table give the number, and `check_basis` lists them too. Choices for another version of the application do not show, as before.
+- **Words that cannot be a basis are not saved.** "Use as basis" says why: the cover page, claims from after the filing, or words in more than one paragraph of a Word file.
 - **While "Basis" is open, "Accept" and "Reject" are hidden,** so that a click on an addition goes only to its passage.
 - **Added text that no row compares** has a neutral grey background, never a result colour.
 - **In a Word application, "Use as basis" is in the list,** because the menu on a selection exists only for PDF files.

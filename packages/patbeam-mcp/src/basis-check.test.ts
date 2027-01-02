@@ -21,6 +21,7 @@ interface Row {
 interface Output {
   code?: string;
   rows: Row[];
+  unused_choices?: { quotes: string[]; reason: string }[];
   notice: string;
 }
 
@@ -103,6 +104,10 @@ describe('check_basis', () => {
     const more = [{ sheet: 1, quote: 'Frist berechnet sich' }];
     await writeFile(path.join(root, '.patbeam', 'basis', 'choice.json'), JSON.stringify({ ...choice, more }));
     expect((await check()).output.rows[1].chosen_by_attorney?.map(({ quote }) => quote)).toEqual([choice.quote, more[0].quote]);
+    await writeFile(path.join(root, '.patbeam', 'basis', 'choice.json'), JSON.stringify({ ...choice, key: 'b'.repeat(32) }));
+    const lost = (await check()).output;
+    expect(lost.rows[1].result).toBe('not-found');
+    expect(lost.unused_choices).toEqual([{ quotes: [choice.quote], reason: 'no-row' }]);
     await writeFile(path.join(root, '.patbeam', 'basis', 'choice.json'), JSON.stringify({ ...choice, document: 'Andere.docx' }));
     expect((await check()).output.rows[1].result).toBe('not-found');
   });

@@ -95,7 +95,7 @@ export interface SourceIndex {
   /** The words of the phrase show how to join a word that a line end divides. */
   placeOf(match: Match, phrase: readonly Token[]): BasisPlace;
   /** The place of words that the person selected, or `undefined` when they are not in the source. */
-  placeOfQuote(selected: { sheet?: number; quote: string }): BasisPlace | undefined;
+  placeOfQuote(selected: { sheet?: number; documentParagraph?: number; quote: string }): BasisPlace | undefined;
   /** The parts with a reference sign in the sentence of the match. */
   partsInSentence(match: Match): { term: string; sign: string }[];
 }

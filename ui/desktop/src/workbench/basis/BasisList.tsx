@@ -10,10 +10,12 @@ import {
   describeBasisPlace,
   laterClaimsNote,
   renumberingNote,
+  type BasisSource,
   uncomparedTexts,
 } from '@patbeam/craft';
 import { cn } from '../../utils';
 import { BasisTableDialog } from './BasisTableDialog';
+import { LostChoices } from './LostChoices';
 import { sheetRanges } from './sheetRanges';
 import { actionClass, placeClass } from './styles';
 import { RowSuggestion, SuggestCard, TurnOnAiDialog } from './Suggestions';
@@ -126,6 +128,7 @@ interface RowProps {
   isChoosing: boolean;
   documentPath: string;
   basis: BasisContextValue;
+  application: BasisSource;
   onSelect: () => void;
 }
 
@@ -137,6 +140,7 @@ function Row({
   isChoosing,
   documentPath,
   basis,
+  application,
   onSelect,
 }: RowProps) {
   const rowRef = useRef<ComponentRef<'li'>>(null);
@@ -149,6 +153,10 @@ function Row({
     basis.showPlace(place.parts[0]);
   };
   const first = firstPlaceOf(item);
+  const addition =
+    'key' in item
+      ? { document: documentPath, key: item.key, paragraphKey: item.paragraphKey }
+      : null;
   const suggestion = 'key' in item ? suggestions.suggestions?.of.get(item.key) : undefined;
   const parts =
     item.result === 'same-words'
@@ -203,16 +211,14 @@ function Row({
           </span>
         )}
       </div>
-      {suggestion && (
+      {suggestion && addition && (
         <RowSuggestion
           suggestion={suggestion}
           draft={suggestions.draftOf(suggestion.key)}
           onDraft={(draft) => suggestions.setDraft(suggestion.key, draft)}
           isCurrent={isCurrent}
           onShow={show}
-          onUse={(places) =>
-            basis.choosePlaces({ document: documentPath, key: suggestion.key }, places)
-          }
+          onUse={(places) => basis.choosePlaces(addition, places)}
         />
       )}
       {isCurrent && (
@@ -221,20 +227,20 @@ function Row({
             <ChoosingNote basis={basis} />
           ) : (
             <>
-              {canChoose && (
+              {canChoose && addition && (
                 <button
                   type="button"
                   className={actionClass}
-                  onClick={() => basis.startChoosing({ document: documentPath, key: item.key })}
+                  onClick={() => basis.startChoosing(addition, application)}
                 >
                   {item.result === 'chosen' ? 'Choose another passage' : 'Choose a passage'}
                 </button>
               )}
-              {item.result === 'chosen' && (
+              {item.result === 'chosen' && addition && (
                 <button
                   type="button"
                   className={actionClass}
-                  onClick={() => basis.removeChoice({ document: documentPath, key: item.key })}
+                  onClick={() => basis.removeChoice(addition)}
                 >
                   Remove
                 </button>
@@ -408,13 +414,10 @@ export function BasisList({
   onSelect,
   className,
 }: BasisListProps) {
-  const result = state.status === 'done' && state.result.ok ? state.result : null;
+  const checked = state.status === 'done' ? state.checked : null;
+  const result = checked?.result ?? null;
   const { choosing, ai } = basis;
-  const suggestions = useBasisSuggestions(
-    basis,
-    documentPath,
-    state.status === 'done' ? state.checked : null
-  );
+  const suggestions = useBasisSuggestions(basis, documentPath, checked);
   // The choice of the version replaces these two messages.
   const waitsForVersion =
     comparison != null &&
@@ -423,6 +426,9 @@ export function BasisList({
       : state.status === 'done' &&
         !state.result.ok &&
         state.result.reason === 'no-tracked-changes');
+  const waitingChoices = basis.choices.filter(
+    ({ document, sha256 }) => document === documentPath && sha256 === basis.source?.sha256
+  ).length;
   const [table, setTable] = useState<BasisTable | null>(null);
   const tableOf = (checked: NonNullable<typeof result>): BasisTable => {
     const made = basisTable(checked);
@@ -448,6 +454,15 @@ export function BasisList({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {comparison && state.status !== 'no-source' && <VersionChoice comparison={comparison} />}
+        {waitsForVersion && waitingChoices > 0 && (
+          <p className="mx-2 mt-2 rounded-lg bg-background-secondary px-2.5 py-2 text-xs leading-[17px] text-text-primary">
+            {waitingChoices === 1
+              ? 'You chose a passage for 1 addition. '
+              : `You chose passages for ${waitingChoices} additions. `}
+            The choice is kept, and shows again when you choose the version from before the
+            amendments.
+          </p>
+        )}
         {state.status === 'checking' && !waitsForVersion && (
           <div
             role="status"
@@ -481,7 +496,7 @@ export function BasisList({
         {state.status === 'done' && !state.result.ok && !waitsForVersion && (
           <Refusal result={state.result} basis={basis} ocr={ocr} readWithOcr={readWithOcr} />
         )}
-        {result && (
+        {checked && result && (
           <>
             {unread.length > 0 && (
               <div className="mx-2 mt-2 flex flex-col items-start gap-1.5 rounded-lg bg-background-warning/15 px-2.5 py-2 text-xs leading-[17px] text-text-primary">
@@ -504,6 +519,12 @@ export function BasisList({
                 {coverPageNote(result.coverSheet)}
               </p>
             )}
+            <LostChoices
+              choices={result.lostChoices}
+              unreadSheets={unread}
+              documentPath={documentPath}
+              basis={basis}
+            />
             <SuggestCard ai={ai} documentPath={documentPath} state={suggestions} />
             <ul className="flex flex-col gap-0.5 p-1.5">
               {result.items.map((item, index) => (
@@ -521,6 +542,7 @@ export function BasisList({
                   }
                   documentPath={documentPath}
                   basis={basis}
+                  application={checked.source}
                   onSelect={() => onSelect(index)}
                 />
               ))}

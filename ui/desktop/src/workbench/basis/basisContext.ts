@@ -1,5 +1,11 @@
 import { createContext } from 'react';
-import type { BasisItem, BasisPlace, BasisPlacePart, BasisTable } from '@patbeam/craft';
+import type {
+  BasisItem,
+  BasisPlace,
+  BasisPlacePart,
+  BasisSource,
+  BasisTable,
+} from '@patbeam/craft';
 import type { MatterBasisAnswer, MatterBasisChoice, MatterBasisSource } from '../../matter/types';
 import type { HistoryVersion } from '../../history/historyTypes';
 import type { PaneFileAccess } from '../panes/PaneContainer';
@@ -14,6 +20,7 @@ export interface BasisFile {
 export interface BasisChoosing {
   document: string;
   key: string;
+  paragraphKey?: string;
 }
 
 /** What the "Basis" list of a Word file needs from the matter. The shell gives it. */
@@ -41,12 +48,13 @@ export interface BasisContextValue {
   chooseFile: () => void;
   showPlace: (part: BasisPlacePart) => void;
   /** Opens the application beside the claims. The next "Use as basis" is for this addition. */
-  startChoosing: (choosing: BasisChoosing) => void;
+  startChoosing: (choosing: BasisChoosing, application: BasisSource) => void;
   cancelChoosing: () => void;
+  /** Saves the words, or says why they cannot be a basis. The addition then still waits. */
   chooseQuote: (quote: string, sheet?: number) => void;
   /** Makes these places the basis of the addition, in this order. */
   choosePlaces: (choosing: BasisChoosing, places: readonly BasisPlace[]) => void;
-  removeChoice: (choosing: BasisChoosing) => void;
+  removeChoice: (choice: Pick<BasisChoosing, 'document' | 'key'>) => void;
   /** Makes the Word file and opens it. False when it was not made: the person then sees why. */
   makeTable: (document: string, table: BasisTable) => Promise<boolean>;
   /** Puts the row in the message to the agent. The person sends it. */

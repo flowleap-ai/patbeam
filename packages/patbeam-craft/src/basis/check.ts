@@ -1,7 +1,7 @@
 import { parseClaims } from '../claims/parseClaims.js';
-import { hashDocxText } from '../ooxml/paragraphs.js';
-import type { RedlineModel } from '../ooxml/review.js';
+import type { RedlineBlock, RedlineModel } from '../ooxml/review.js';
 import { readAmendments, type BasisAddition, type BasisUncompared } from './additions.js';
+import { matchChoices, passagesOf, type LostBasisChoice } from './choices.js';
 import { longestFound } from './find.js';
 import { indexFiled, type BasisPlace, type BasisSourceText, type Match, type SourceIndex } from './source.js';
 import type { BasisRenumbering } from './renumbering.js';
@@ -36,6 +36,8 @@ interface BasisAdditionRow extends BasisRow {
    * and the compared words, so a choice does not stay when the attorney changes the words.
    */
   key: string;
+  /** The identity without the number of the claim, for a choice that is saved. Absent when Word gives no paragraph ID. */
+  paragraphKey?: string;
   /** `[start, end)` of the added words in the paragraph with each change accepted. */
   range: { start: number; end: number };
   /** Deleted text directly at the addition. */
@@ -58,6 +60,8 @@ export interface BasisPassage {
 /** The passage that the person chose for an addition with no exact words. */
 export interface BasisChoice extends BasisPassage {
   key: string;
+  /** From the row. Absent in the file of an older PatBeam. */
+  paragraphKey?: string;
   /** SHA-256 of the source that holds the passages. For another version of the file they do not count. */
   sha256: string;
   /** The other passages, when the person chose more than one. An older PatBeam reads only the first. */
@@ -108,6 +112,8 @@ export type BasisCheckResult =
       items: BasisItem[];
       /** Additions with no words to compare. They are listed, so that no addition is lost. */
       uncompared: BasisUncompared[];
+      /** Choices for this application that are the basis of no row. They are listed, so that no choice is lost in silence. */
+      lostChoices: LostBasisChoice[];
       /** Claims with a new number. Changes that only follow the new numbers have no row. */
       renumbering?: BasisRenumbering;
       /** Pages of the source with no text. When there is one, "not found" means "in the text that was read". */
@@ -206,33 +212,22 @@ export function checkBasis(model: RedlineModel, source: BasisSource, choices: re
     return index.partsInSentence(match).filter(({ term, sign }) => !claimSigns.has(sign) && !holdsTerm(claimTokens, tokenize(term, language)));
   };
 
-  const keys = new Map<string, number>();
-  const keyOf = (item: BasisAddition): string => {
-    const words = (tokens: readonly Token[]) => tokens.map((token) => token.forms[0]).join(' ');
-    const identity = [item.claim ?? '', words(item.before), words(item.addition), words(item.after)].join('\n');
-    const count = keys.get(identity) ?? 0;
-    keys.set(identity, count + 1);
-    return hashDocxText(`${identity}\n${count}`).slice(0, 32);
-  };
-  const chosenPlaces = new Map(
-    choices.flatMap((choice) => {
-      if (choice.sha256 !== source.sha256) return [];
-      const passages = [choice, ...(choice.more ?? [])];
-      const places = passages.flatMap((passage) => index.placeOfQuote(passage) ?? []);
-      // With one passage lost, the rest can be too little. The row is then open, so the person sees it.
-      return places.length === passages.length ? [[choice.key, places] as const] : [];
-    }),
-  );
+  const additions = items.filter((item) => item.kind === 'addition');
+  const ofThisSource = choices.filter((choice) => choice.sha256 === source.sha256);
+  const { identities, unmatched } = matchChoices(additions, ofThisSource, uniqueParagraphIds(model), renumbering);
+  const lostChoices: LostBasisChoice[] = unmatched.map((choice) => ({ key: choice.key, passages: passagesOf(choice), reason: 'no-row' }));
 
   const compare = (item: BasisAddition): BasisItem => {
     const phrase = [...item.before, ...item.addition, ...item.after];
+    const { key, paragraphKey, choice } = identities.get(item)!;
     const row: BasisAdditionRow = {
       ...(item.claim === undefined ? {} : { claim: item.claim }),
       paraId: item.paraId,
       changeIds: item.changeIds,
       authors: item.authors,
       text: item.text.replace(/\s+/gu, ' '),
-      key: keyOf(item),
+      key,
+      ...(paragraphKey === undefined ? {} : { paragraphKey }),
       range: item.range,
       replaces: item.replaces,
       phrase: phraseText(item.paragraphText, phrase),
@@ -244,8 +239,13 @@ export function checkBasis(model: RedlineModel, source: BasisSource, choices: re
     if (matches.length > 0) {
       return { ...row, result: 'same-words', places: matches.map((match) => ({ ...index.placeOf(match, phrase), alsoInSentence: unnamedParts(item, match) })) };
     }
-    const chosen = chosenPlaces.get(row.key);
-    if (chosen) return { ...row, result: 'chosen', places: chosen };
+    if (choice) {
+      const passages = passagesOf(choice);
+      const places = passages.flatMap((passage) => index.placeOfQuote(passage) ?? []);
+      // With one passage lost, the rest can be too little. The row is then open, so the person sees it.
+      if (places.length === passages.length) return { ...row, result: 'chosen', places };
+      lostChoices.push({ key, passages, reason: 'not-in-source' });
+    }
     const longest = longestPart(item, index);
     if (longest) return { ...row, result: 'different-context', longest };
 
@@ -275,6 +275,7 @@ export function checkBasis(model: RedlineModel, source: BasisSource, choices: re
       return { ...row, result: 'deletion' };
     }),
     uncompared,
+    lostChoices,
     ...(renumbering ? { renumbering } : {}),
     unreadSheets: index.unreadSheets,
     ...(index.laterClaimsSheet === undefined ? {} : { laterClaimsSheet: index.laterClaimsSheet }),
@@ -282,6 +283,14 @@ export function checkBasis(model: RedlineModel, source: BasisSource, choices: re
     hasOcrText: index.hasOcr,
     language,
   };
+}
+
+/** Word can give a copied paragraph the ID of the first one, and then the ID names no paragraph. */
+function uniqueParagraphIds(model: RedlineModel): Set<string> {
+  const idsOf = (blocks: readonly RedlineBlock[]): string[] =>
+    blocks.flatMap((block) => (block.kind === 'paragraph' ? [block.paraId] : block.rows.flatMap((row) => row.cells.flatMap((cell) => idsOf(cell.blocks)))));
+  const ids = idsOf(model.blocks).filter((id) => !id.startsWith('pos-'));
+  return new Set(ids.filter((id) => ids.indexOf(id) === ids.lastIndexOf(id)));
 }
 
 function acceptedText(model: RedlineModel): string {
