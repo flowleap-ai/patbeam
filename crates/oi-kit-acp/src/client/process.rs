@@ -30,6 +30,7 @@ pub(crate) fn spawn(process: &AgentProcess) -> Result<Child> {
     for key in &process.env_remove {
         cmd.env_remove(key);
     }
+    cmd.envs(process.env.iter().map(|(key, value)| (key, value)));
 
     configure_subprocess(&mut cmd);
     cmd.spawn().context("failed to spawn ACP process")

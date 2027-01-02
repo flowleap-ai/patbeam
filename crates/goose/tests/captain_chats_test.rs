@@ -1029,7 +1029,7 @@ fn a_captain_needs_the_setting_and_a_service_without_tools_of_its_own() {
         let server = start_server(&ai, data.path(), GooseMode::Auto).await;
         let window = AppWindow::open(&server).await;
 
-        let on_agent = json!({"provider": "vibe-acp", "model": "current"});
+        let on_agent = json!({"provider": "antigravity-acp", "model": "current"});
         let error = window
             .try_new_captain(data.path(), on_agent)
             .await

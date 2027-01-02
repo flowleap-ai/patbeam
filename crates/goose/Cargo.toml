@@ -116,6 +116,7 @@ rmcp = { workspace = true, features = [
     "transport-streamable-http-client",
     "transport-streamable-http-client-reqwest",
     "transport-streamable-http-client-unix-socket",
+    "transport-streamable-http-server",
 ] }
 oauth2 = { version = "5.0", default-features = false }
 arboard = { workspace = true }
@@ -247,6 +248,7 @@ gethostname = "1.1.0"
 boa_engine = { version = "0.22", default-features = false, optional = true, features = ["fuzz"] }
 psl = { version = "2.1.275", optional = true }
 oi-kit-acp = { path = "../oi-kit-acp" }
+toml = { version = "1.1", default-features = false, features = ["parse", "serde"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 winapi = { workspace = true, features = ["accctrl", "aclapi", "fileapi", "handleapi", "jobapi2", "minwinbase", "processthreadsapi", "sddl", "securitybaseapi", "synchapi", "winbase", "winerror"] }
@@ -275,7 +277,6 @@ dotenvy = { workspace = true }
 ctor = { version = "1.0", default-features = false, features = ["proc_macro"] }
 test-case = { workspace = true }
 env-lock = { workspace = true }
-rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
 goose-test-support = { path = "../goose-test-support", default-features = false }
 bytes = { workspace = true }

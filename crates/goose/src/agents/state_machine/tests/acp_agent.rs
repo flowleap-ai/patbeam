@@ -5,17 +5,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_client_protocol::schema::v1::{
-    AgentCapabilities, ContentChunk, CurrentModeUpdate, PermissionOption, PermissionOptionKind,
-    RequestPermissionRequest, SessionConfigOption, SessionConfigOptionCategory,
-    SessionConfigSelectOption, SessionMode, SessionModeId, SessionModeState, SessionUpdate,
-    StopReason, ToolCall, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind,
-    UsageUpdate,
+    AgentCapabilities, ContentChunk, CurrentModeUpdate, McpCapabilities, PermissionOption,
+    PermissionOptionKind, RequestPermissionRequest, SessionConfigOption,
+    SessionConfigOptionCategory, SessionConfigSelectOption, SessionMode, SessionModeId,
+    SessionModeState, SessionUpdate, StopReason, ToolCall, ToolCallStatus, ToolCallUpdate,
+    ToolCallUpdateFields, ToolKind, UsageUpdate,
 };
 use anyhow::Result;
 use futures::stream::BoxStream;
 use futures::StreamExt;
 use oi_kit_acp::client::testing::{MockAgent, MockHandle, Step, SESSION_ID};
-use oi_kit_acp::client::AcpAgent;
+use oi_kit_acp::client::{AcpAgent, McpServer};
 use oi_kit_providers::model::ModelConfig;
 use rmcp::model::{CallToolRequestParams, Role};
 use serde_json::json;
@@ -30,6 +30,7 @@ use crate::agents::{
     AgentEvent, GoosePlatform, SessionConfig, StateMachineServices, StateMachineServicesConfig,
     TurnSettings,
 };
+use crate::captain::{limits_for, CaptainState, Progress};
 use crate::config::permission::PermissionManager;
 use crate::config::GooseMode;
 use crate::conversation::message::{
@@ -38,6 +39,7 @@ use crate::conversation::message::{
 use crate::hooks::HookManager;
 use crate::permission::Permission;
 use crate::recipe::{Recipe, Response};
+use crate::session::extension_data::ExtensionState;
 use crate::session::{SessionManager, SessionType};
 use crate::token_counter::create_token_counter;
 
@@ -55,6 +57,7 @@ struct Setup {
     history: Vec<Message>,
     saved_session_id: Option<&'static str>,
     patent_preamble: Option<String>,
+    captain: bool,
 }
 
 /// A session whose backend is a mock agent, with session naming on as it is for users.
@@ -97,24 +100,52 @@ impl Harness {
         }
 
         let (mock, outgoing, incoming) = setup.mock.start();
-        let agent = AgentSession::open(
-            AGENT.to_string(),
-            setup.mode,
-            AgentConfig {
-                command: PathBuf::from("mock-agent"),
-                args: vec!["--acp".to_string()],
-                env_remove: vec![],
-                work_dir: data_dir.path().to_path_buf(),
-                mcp_servers: vec![],
-                session_config_options: vec![],
-                model_config_option_id: setup.model_option.then(|| "model".to_string()),
-                mode_mapping: setup.mode_mapping,
-            },
-            AcpAgent::connect_with_streams(outgoing, incoming).await?,
-            setup.saved_session_id,
-        )
-        .await?
-        .with_patent_preamble(setup.patent_preamble);
+        let config = AgentConfig {
+            command: PathBuf::from("mock-agent"),
+            args: vec!["--acp".to_string()],
+            env_remove: vec![],
+            work_dir: data_dir.path().to_path_buf(),
+            mcp_servers: vec![McpServer::Stdio {
+                name: "files".to_string(),
+                command: "files".to_string(),
+                args: vec![],
+                env: vec![],
+            }],
+            session_config_options: vec![],
+            model_config_option_id: setup.model_option.then(|| "model".to_string()),
+            mode_mapping: setup.mode_mapping,
+        };
+        let agent = AcpAgent::connect_with_streams(outgoing, incoming).await?;
+        let agent = if setup.captain {
+            let mut extension_data = session.extension_data.clone();
+            CaptainState::new(&session.id).to_extension_data(&mut extension_data)?;
+            services
+                .session_manager
+                .update(&session.id)
+                .extension_data(extension_data)
+                .apply()
+                .await?;
+            AgentSession::open_captain(
+                AGENT.to_string(),
+                setup.mode,
+                config,
+                agent,
+                setup.saved_session_id,
+                limits_for("claude-acp", data_dir.path())?.unwrap(),
+                services.captains.tools_for(&session.id).await?,
+            )
+            .await?
+        } else {
+            AgentSession::open(
+                AGENT.to_string(),
+                setup.mode,
+                config,
+                agent,
+                setup.saved_session_id,
+            )
+            .await?
+            .with_patent_preamble(setup.patent_preamble)
+        };
         services
             .providers
             .set_backend(&session.id, Backend::Agent(Arc::new(agent)))
@@ -1039,5 +1070,80 @@ async fn patent_preamble_sent_once_on_first_turn_only() -> Result<()> {
             vec!["now check claim 2".to_string()],
         ]
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_agent_that_is_a_captain_gets_its_tools_and_no_permissions() -> Result<()> {
+    let harness = Harness::open(Setup {
+        mock: MockAgent {
+            capabilities: AgentCapabilities::new()
+                .mcp_capabilities(McpCapabilities::new().http(true)),
+            modes: Some(SessionModeState::new(
+                "bypassPermissions",
+                vec![
+                    SessionMode::new("bypassPermissions", "Bypass"),
+                    SessionMode::new("default", "Ask"),
+                ],
+            )),
+            prompts: vec![vec![
+                call("edit"),
+                Step::Permission(permission("edit")),
+                says("I started a chat."),
+            ]],
+            ..Default::default()
+        },
+        mode: GooseMode::Auto,
+        mode_mapping: HashMap::from([(GooseMode::Auto, vec!["bypassPermissions".to_string()])]),
+        captain: true,
+        ..Default::default()
+    })
+    .await?;
+
+    let shown = harness.run("Check claim 1").await?;
+
+    assert!(!shown.iter().any(|message| message.contains("card for")));
+    assert_eq!(
+        harness.mock.received("session/request_permission"),
+        [chose("reject")]
+    );
+    assert_eq!(
+        harness.mock.received("session/set_mode")[0]["modeId"],
+        "default"
+    );
+    assert!(harness.prompts()[0][0].contains("# You are a captain"));
+    let opened = &harness.mock.received("session/new")[0];
+    assert_eq!(opened["_meta"]["claudeCode"]["options"]["tools"], json!([]));
+    let servers = opened["mcpServers"].as_array().unwrap();
+    assert_eq!(servers.len(), 1);
+
+    let url = servers[0]["url"].as_str().unwrap();
+    let key = servers[0]["headers"][0]["value"].as_str().unwrap();
+    let post = |key: &str, method: &str, params: serde_json::Value| {
+        reqwest::Client::new()
+            .post(url)
+            .header("Authorization", key)
+            .header("Accept", "application/json, text/event-stream")
+            .json(&json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }))
+            .send()
+    };
+    let refused = post("Bearer guess", "tools/list", json!({})).await?;
+    assert_eq!(refused.status(), 401);
+    let listed: serde_json::Value = post(key, "tools/list", json!({})).await?.json().await?;
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
+    let status = json!({
+        "name": "set_status",
+        "arguments": { "progress": "working", "summary": "Checking claim 1" },
+    });
+    let called: serde_json::Value = post(key, "tools/call", status).await?.json().await?;
+    assert_eq!(called["result"]["content"][0]["text"], "Status saved.");
+    let session = harness
+        .services
+        .session_manager
+        .get_session(&harness.session_id, false)
+        .await?;
+    let status = CaptainState::of(&session).unwrap().status.unwrap();
+    assert_eq!(status.progress, Progress::Working);
+    assert_eq!(status.summary, "Checking claim 1");
     Ok(())
 }

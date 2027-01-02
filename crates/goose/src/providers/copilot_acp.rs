@@ -14,7 +14,7 @@ pub(crate) const COPILOT_ACP_PROVIDER_NAME: &str = "copilot-acp";
 const COPILOT_ACP_DOC_URL: &str = "https://github.com/github/copilot-cli";
 pub(crate) const COPILOT_ACP_BINARY: &str = "copilot";
 
-const MODE_AGENT: &str = "https://agentclientprotocol.com/protocol/session-modes#agent";
+pub(crate) const MODE_AGENT: &str = "https://agentclientprotocol.com/protocol/session-modes#agent";
 
 pub(crate) fn metadata() -> ProviderMetadata {
     ProviderMetadata::new(

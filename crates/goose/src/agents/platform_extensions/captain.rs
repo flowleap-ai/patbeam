@@ -38,17 +38,27 @@ const LIST_CHATS: &str = "list_chats";
 const MESSAGE_USER: &str = "message_user";
 const SET_STATUS: &str = "set_status";
 
+pub(crate) const TOOL_NAMES: [&str; 7] = [
+    START_CHAT,
+    SEND_TO_CHAT,
+    READ_CHAT,
+    STOP_CHAT,
+    LIST_CHATS,
+    MESSAGE_USER,
+    SET_STATUS,
+];
+
 pub(crate) fn is_captain_tool(name: &str) -> bool {
-    [
-        START_CHAT,
-        SEND_TO_CHAT,
-        READ_CHAT,
-        STOP_CHAT,
-        LIST_CHATS,
-        MESSAGE_USER,
-        SET_STATUS,
-    ]
-    .contains(&name)
+    TOOL_NAMES.contains(&name)
+}
+
+pub(crate) fn instructions() -> Option<String> {
+    prompt_template::render_template(PROMPT, &()).ok()
+}
+
+pub(crate) fn server_info() -> InitializeResult {
+    InitializeResult::new(ServerCapabilities::builder().enable_tools().build())
+        .with_server_info(Implementation::new(EXTENSION_NAME, "1.0.0").with_title("Captain"))
 }
 
 pub(crate) fn config() -> ExtensionConfig {
@@ -121,97 +131,109 @@ pub struct CaptainClient {
 
 impl CaptainClient {
     pub fn new(context: PlatformExtensionContext) -> Self {
-        let info = InitializeResult::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new(EXTENSION_NAME, "1.0.0").with_title("Captain"));
-        Self { info, context }
-    }
-
-    async fn call(
-        &self,
-        services: &Arc<StateMachineServices>,
-        captain_id: &str,
-        name: &str,
-        arguments: Option<JsonObject>,
-    ) -> Result<String> {
-        let captain = services
-            .session_manager
-            .get_session(captain_id, false)
-            .await?;
-        let state = CaptainState::of(&captain).context("This chat is not a captain")?;
-        let captains = &services.captains;
-        match name {
-            START_CHAT => {
-                let chat: StartChat = parse(arguments)?;
-                let chat = NewChat {
-                    title: chat.title,
-                    task: chat.task,
-                    documents: chat.documents,
-                    provider: chat.service,
-                    model: chat.model,
-                };
-                let chat_id = captains.start_chat(services, captain_id, chat).await?;
-                Ok(format!(
-                    "Started chat {chat_id}. You are told when it ends, so do not wait for it."
-                ))
-            }
-            SEND_TO_CHAT => {
-                let SendToChat { chat_id, message } = parse(arguments)?;
-                let sent = captains
-                    .send_to_chat(services, captain_id, &chat_id, &message)
-                    .await?;
-                Ok(match sent {
-                    Sent::WhileWorking => "Sent. The chat reads it before its next step.",
-                    Sent::Restarted => "Sent. The chat works again, and you are told when it ends.",
-                }
-                .to_string())
-            }
-            READ_CHAT => {
-                let ChatId { chat_id } = parse(arguments)?;
-                let chat = state
-                    .chat(&chat_id)
-                    .with_context(|| format!("This captain has no chat {chat_id}"))?;
-                let conversation = services
-                    .session_manager
-                    .get_session(&chat_id, true)
-                    .await?
-                    .conversation
-                    .unwrap_or_default();
-                let mut read = describe(chat);
-                read["waits_for_approval"] =
-                    json!(!pending_tool_confirmations(&conversation).is_empty());
-                read["messages"] = json!(latest_messages(&conversation));
-                Ok(serde_json::to_string_pretty(&read)?)
-            }
-            STOP_CHAT => {
-                let ChatId { chat_id } = parse(arguments)?;
-                captains.stop_chat(captain_id, &chat_id)?;
-                Ok("Stopping the chat. You are told when it has ended.".to_string())
-            }
-            LIST_CHATS => {
-                let chats = state.chats.iter().map(describe).collect::<Vec<_>>();
-                Ok(serde_json::to_string_pretty(&chats)?)
-            }
-            MESSAGE_USER => {
-                let MessageUser { message } = parse(arguments)?;
-                let told = captains
-                    .message_user(services, captain_id, &message)
-                    .await?;
-                Ok(if told {
-                    "The user has your message. Do not repeat it."
-                } else {
-                    "Not sent. The user sees this turn, so write your message as your reply."
-                }
-                .to_string())
-            }
-            SET_STATUS => {
-                let SetStatus { progress, summary } = parse(arguments)?;
-                captains
-                    .set_status(services, captain_id, CaptainStatus { progress, summary })
-                    .await?;
-                Ok("Status saved.".to_string())
-            }
-            _ => anyhow::bail!("Unknown tool: {name}"),
+        Self {
+            info: server_info(),
+            context,
         }
+    }
+}
+
+pub(crate) async fn call_tool(
+    services: &Arc<StateMachineServices>,
+    captain_id: &str,
+    name: &str,
+    arguments: Option<JsonObject>,
+) -> CallToolResult {
+    match run_tool(services, captain_id, name, arguments).await {
+        Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]),
+        Err(error) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {error}"))]),
+    }
+}
+
+async fn run_tool(
+    services: &Arc<StateMachineServices>,
+    captain_id: &str,
+    name: &str,
+    arguments: Option<JsonObject>,
+) -> Result<String> {
+    let captain = services
+        .session_manager
+        .get_session(captain_id, false)
+        .await?;
+    let state = CaptainState::of(&captain).context("This chat is not a captain")?;
+    let captains = &services.captains;
+    match name {
+        START_CHAT => {
+            let chat: StartChat = parse(arguments)?;
+            let chat = NewChat {
+                title: chat.title,
+                task: chat.task,
+                documents: chat.documents,
+                provider: chat.service,
+                model: chat.model,
+            };
+            let chat_id = captains.start_chat(services, captain_id, chat).await?;
+            Ok(format!(
+                "Started chat {chat_id}. You are told when it ends, so do not wait for it."
+            ))
+        }
+        SEND_TO_CHAT => {
+            let SendToChat { chat_id, message } = parse(arguments)?;
+            let sent = captains
+                .send_to_chat(services, captain_id, &chat_id, &message)
+                .await?;
+            Ok(match sent {
+                Sent::WhileWorking => "Sent. The chat reads it before its next step.",
+                Sent::Restarted => "Sent. The chat works again, and you are told when it ends.",
+            }
+            .to_string())
+        }
+        READ_CHAT => {
+            let ChatId { chat_id } = parse(arguments)?;
+            let chat = state
+                .chat(&chat_id)
+                .with_context(|| format!("This captain has no chat {chat_id}"))?;
+            let conversation = services
+                .session_manager
+                .get_session(&chat_id, true)
+                .await?
+                .conversation
+                .unwrap_or_default();
+            let mut read = describe(chat);
+            read["waits_for_approval"] =
+                json!(!pending_tool_confirmations(&conversation).is_empty());
+            read["messages"] = json!(latest_messages(&conversation));
+            Ok(serde_json::to_string_pretty(&read)?)
+        }
+        STOP_CHAT => {
+            let ChatId { chat_id } = parse(arguments)?;
+            captains.stop_chat(captain_id, &chat_id)?;
+            Ok("Stopping the chat. You are told when it has ended.".to_string())
+        }
+        LIST_CHATS => {
+            let chats = state.chats.iter().map(describe).collect::<Vec<_>>();
+            Ok(serde_json::to_string_pretty(&chats)?)
+        }
+        MESSAGE_USER => {
+            let MessageUser { message } = parse(arguments)?;
+            let told = captains
+                .message_user(services, captain_id, &message)
+                .await?;
+            Ok(if told {
+                "The user has your message. Do not repeat it."
+            } else {
+                "Not sent. The user sees this turn, so write your message as your reply."
+            }
+            .to_string())
+        }
+        SET_STATUS => {
+            let SetStatus { progress, summary } = parse(arguments)?;
+            captains
+                .set_status(services, captain_id, CaptainStatus { progress, summary })
+                .await?;
+            Ok("Status saved.".to_string())
+        }
+        _ => anyhow::bail!("Unknown tool: {name}"),
     }
 }
 
@@ -285,10 +307,8 @@ fn tool<P: JsonSchema>(name: &'static str, description: &'static str, read_only:
     ))
 }
 
-#[async_trait]
-impl PlatformExtension for CaptainClient {
-    async fn list_tools(&self, _session_id: &str) -> Result<Vec<Tool>, Error> {
-        Ok(vec![
+pub(crate) fn tools() -> Vec<Tool> {
+    vec![
             tool::<StartChat>(
                 START_CHAT,
                 "Start a chat in this matter that works on its own and reports to you when it ends.",
@@ -320,7 +340,13 @@ impl PlatformExtension for CaptainClient {
                 "Say where the whole work stands.",
                 false,
             ),
-        ])
+        ]
+}
+
+#[async_trait]
+impl PlatformExtension for CaptainClient {
+    async fn list_tools(&self, _session_id: &str) -> Result<Vec<Tool>, Error> {
+        Ok(tools())
     }
 
     async fn call_tool(
@@ -331,14 +357,7 @@ impl PlatformExtension for CaptainClient {
         _cancellation_token: CancellationToken,
     ) -> Result<CallToolResult, Error> {
         let services = ctx.services().ok_or(Error::TransportClosed)?;
-        Ok(
-            match self.call(services, &ctx.session_id, name, arguments).await {
-                Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]),
-                Err(error) => {
-                    CallToolResult::error(vec![ContentBlock::text(format!("Error: {error}"))])
-                }
-            },
-        )
+        Ok(self::call_tool(services, &ctx.session_id, name, arguments).await)
     }
 
     fn get_info(&self) -> Option<&InitializeResult> {
@@ -346,7 +365,7 @@ impl PlatformExtension for CaptainClient {
     }
 
     async fn get_instructions(&self, _session_id: &str, _working_dir: &Path) -> Option<String> {
-        prompt_template::render_template(PROMPT, &()).ok()
+        instructions()
     }
 
     async fn get_moim(&self, session_id: &str) -> Option<String> {

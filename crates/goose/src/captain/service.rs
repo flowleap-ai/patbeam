@@ -1,16 +1,18 @@
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use fs_err as fs;
+use oi_kit_acp::client::McpServer;
 use oi_kit_providers::model::ModelConfig;
 use tokio::sync::Semaphore;
 use tracing::warn;
 use uuid::Uuid;
 
+use super::agent_limits::can_be_limited;
 use super::documents::{in_matter, overlap};
 use super::run::{
     ids, run, saved_conversation, show_missing, Input, Outcome, RunClient, RunGuard, RunView,
@@ -18,6 +20,7 @@ use super::run::{
 use super::state::{
     interruption_report, wake_message, CaptainChat, CaptainState, CaptainStatus, ChatStatus, Wake,
 };
+use super::tool_server::ToolServer;
 use crate::agents::state_machine::{
     has_unapplied_tool_confirmation_response, pending_tool_confirmations,
 };
@@ -93,9 +96,24 @@ pub struct Captains {
     desks: tokio::sync::Mutex<HashMap<String, Weak<Desk>>>,
     runs: Mutex<Runs>,
     clients: Mutex<HashMap<u64, Weak<dyn RunClient>>>,
+    services: OnceLock<Weak<StateMachineServices>>,
+    tool_server: tokio::sync::OnceCell<ToolServer>,
 }
 
 impl Captains {
+    pub(crate) fn set_services(&self, services: Weak<StateMachineServices>) {
+        let _ = self.services.set(services);
+    }
+
+    /// Where an agent that runs its own tool loop finds the tools of this captain.
+    pub(crate) async fn tools_for(&self, captain_id: &str) -> Result<McpServer> {
+        let server = self
+            .tool_server
+            .get_or_try_init(|| ToolServer::start(self.services.get().cloned().unwrap_or_default()))
+            .await?;
+        Ok(server.for_captain(captain_id))
+    }
+
     /// Starts a chat that runs on its own, and reports to the captain when it ends.
     pub async fn start_chat(
         &self,
@@ -777,15 +795,15 @@ pub(crate) async fn ensure_can_lead(provider: &str) -> Result<()> {
         bail!("Captains are off. Turn them on with the setting {CAPTAINS_KEY}");
     }
     let entry = crate::providers::get_from_registry(provider).await?;
-    ensure_runs_our_tools(provider, !entry.runs_own_tool_loop())
+    if entry.runs_own_tool_loop() && !can_be_limited(provider) {
+        return Err(no_captain_on(provider));
+    }
+    Ok(())
 }
 
 /// A service that brings tools of its own could read and change client files by itself.
-pub(crate) fn ensure_runs_our_tools(provider: &str, runs_our_tools: bool) -> Result<()> {
-    if !runs_our_tools {
-        bail!("{provider} cannot be a captain, because PatBeam cannot switch off its own tools. It can still run a captain's chats");
-    }
-    Ok(())
+pub(crate) fn no_captain_on(provider: &str) -> anyhow::Error {
+    anyhow::anyhow!("{provider} cannot be a captain, because PatBeam cannot switch off its own tools. It can still run a captain's chats")
 }
 
 /// The AI service and model for a chat, or `None` for those of its captain.

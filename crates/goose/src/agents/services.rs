@@ -615,6 +615,7 @@ impl StateMachineServices {
             .runtime
             .runs
             .set_services(Arc::downgrade(&services));
+        services.captains.set_services(Arc::downgrade(&services));
         if let Some(scheduler) = &services.scheduler {
             scheduler.run_jobs_on(&services);
         }
@@ -810,7 +811,7 @@ impl StateMachineServices {
     pub async fn backend(&self, session_id: &str) -> Result<Backend> {
         let session = self.session_manager.get_session(session_id, false).await?;
         self.providers
-            .backend_for(&session, &self.session_manager)
+            .backend_for(&session, &self.session_manager, &self.captains)
             .await
     }
 
@@ -1347,13 +1348,13 @@ impl StateMachineServices {
             .map(|conversation| conversation.messages().as_slice())
             .unwrap_or_default();
         if CaptainState::of(&session).is_some() {
-            crate::captain::ensure_runs_our_tools(
-                session
-                    .provider_name
-                    .as_deref()
-                    .unwrap_or("This AI service"),
-                !backend.manages_own_context(),
-            )?;
+            let limited = match &backend {
+                Backend::Provider(provider) => !provider.manages_own_context(),
+                Backend::Agent(agent) => agent.is_captain(),
+            };
+            if !limited {
+                return Err(crate::captain::no_captain_on(backend.name()));
+            }
         }
         let steer_queue = self.runtime.steer_queue(&session_id);
         let machine = match backend {
@@ -1523,7 +1524,7 @@ impl StateMachineServices {
         session.model_config = Some(model_config.clone());
         let backend = self
             .providers
-            .backend_for(&session, &self.session_manager)
+            .backend_for(&session, &self.session_manager, &self.captains)
             .await
             .map_err(|error| explained("Could not create provider", error))?;
 
