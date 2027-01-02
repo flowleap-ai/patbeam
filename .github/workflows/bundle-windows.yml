@@ -263,6 +263,7 @@ jobs:
         run: |
           cd ui/desktop
           pnpm install --frozen-lockfile
+          pnpm run install:patbeam-mcp
           node scripts/build-main.js
           node scripts/prepare-platform-binaries.js
           pnpm run make --platform=win32 --arch=x64
