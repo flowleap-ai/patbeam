@@ -81,6 +81,47 @@ describe('patbeam-mcp server', () => {
     expect(text).not.toContain('SECRET_EPO_SECRET_VALUE');
   });
 
+  const offline = () => Promise.reject(new Error('offline'));
+  const callOffice = async (name: string, args: Record<string, unknown>, env = {}) => {
+    const { tools } = createPatBeamMcpServer({ env, fetch: offline, log: () => {} });
+    const res = await tools.find((t) => t.name === name)!.call(args);
+    const text = res.content[0].type === 'text' ? res.content[0].text : '';
+    return { isError: res.isError, ...JSON.parse(text) };
+  };
+
+  it.each([
+    ['get_claims', { patent_number: 'EP3477840B1' }],
+    ['search_patents', { provider: 'epo_ops', query: 'ti=battery' }],
+    // Without the bridge, this one answers with an error row per patent and no error.
+    ['compare_patents', { patent_numbers: ['EP3477840B1', 'EP1000000A1'] }],
+    // Without the bridge, this one answers "no prosecution events found".
+    ['get_prosecution_timeline', { patent_number: 'EP3477840B1' }],
+  ])('tells the user where to add a missing EPO key: %s', async (name, args) => {
+    const answer = await callOffice(name, args);
+    expect(answer).toMatchObject({
+      isError: true,
+      code: 'api_key_missing',
+      provider: 'epoOps',
+      signup: 'https://developers.epo.org/',
+    });
+    expect(answer.hint).toContain('Settings -> Patent Data');
+  });
+
+  it('names the office whose key is missing, not the office of the tool', async () => {
+    const epo = { EPO_CLIENT_ID: 'id', EPO_CLIENT_SECRET: 'secret' };
+    const query = { provider: 'uspto', query: 'battery' };
+    expect(await callOffice('search_patents', query, epo)).toMatchObject({
+      code: 'api_key_missing',
+      provider: 'usptoOdp',
+    });
+    expect(await callOffice('search_patents', query)).toMatchObject({ provider: 'usptoOdp' });
+  });
+
+  it('does not ask for an EPO key when the key would not give the US text', async () => {
+    const answer = await callOffice('get_claims', { patent_number: 'US10000000B2' });
+    expect(answer.code).toBe('FULLTEXT_UNAVAILABLE');
+  });
+
   it('writes and reads back a structured patent .docx with claims and tables', async () => {
     const dir = await makeTempDir();
     const outPath = path.join(dir, 'outputs', 'OA_Response.docx');

@@ -45,7 +45,7 @@ FTO is a **recall** search — you cannot clear what a too-narrow query missed.
    - **EPO OPS (`search_patents`, `provider: "epo_ops"`):** probe with `range: "1-1"`, `details: false`, calibrate count, then page through candidate sets (remember results return newest first).
    - **USPTO ODP (`search_patents`, `provider: "uspto"`):** title/metadata Lucene search (not claim text — note this coverage limitation explicitly).
    - **Competitor / assignee sweep:** if key competitors are known, run assignee queries (`pa=...` / USPTO applicant filter) in addition to technology queries.
-4. **A missing key never shrinks clearance scope.** If an office reports a missing or rejected key, complete every live office fully, record the unsearched office as a **Missing-Key Gap (NOT CLEARED)**, direct the user to PatBeam Settings -> Extensions -> PatBeam Patent Data, and never silently web-scrape around the gate.
+4. **A missing key never shrinks clearance scope.** If an office reports a missing or rejected key, complete every live office fully, record the unsearched office as a **Missing-Key Gap (NOT CLEARED)**, direct the user to PatBeam Settings -> Patent Data, and never silently web-scrape around the gate.
 
 *Done when:* Every feature has probed, logged queries across live offices, and any unsearched office is logged as an open gap.
 

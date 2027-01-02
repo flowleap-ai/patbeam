@@ -71,7 +71,7 @@ Distinguish all three non-hit outcomes cleanly:
 
 | Outcome | Required Action |
 | :--- | :--- |
-| **Missing / rejected office key** | Inspect `patent_office_status` / `<patent-office-keys>`. Complete all live offices and keyless NPL fully. Log the gated office as an explicit **Missing-Key Gap** and direct the user to **PatBeam Settings -> Extensions -> PatBeam Patent Data** (never ask for API keys in chat; never silently web-scrape around a missing key). |
+| **Missing / rejected office key** | Inspect `patent_office_status` / `<patent-office-keys>`. Complete all live offices and keyless NPL fully. Log the gated office as an explicit **Missing-Key Gap** and direct the user to **PatBeam Settings -> Patent Data** (never ask for API keys in chat; never silently web-scrape around a missing key). |
 | **Office outage / HTTP 429 / 5xx** | Retry once cleanly; if still failing, switch to live sibling tracks and record the outage as an explicit open gap — never report an outage as "not found". |
 | **Clean zero hits** | Reformulate (broader synonyms, drop CPC, sibling office, classification-only track) and log every 0-hit query before concluding no hits in that track. |
 

@@ -78,7 +78,7 @@ Keep open-point IDs **stable** across rounds so counsel can steer surgical follo
 
 1. [rung-3] No cited reference discloses "<added limitation>". Recommended: search "<new discriminating terms>" in EPO OPS, USPTO ODP, and OpenAlex NPL.
 2. [date-<DOC>] <DOC> published <YYYY-MM-DD> (after critical date). Recommended: verify earlier effective filing date (Art. 54(3) / §102(a)(2)) or test Claim 1 priority validity.
-3. [search-1] USPTO ODP skipped (missing API key). Recommended: configure key in PatBeam Settings -> Extensions -> PatBeam Patent Data and re-run.
+3. [search-1] USPTO ODP skipped (missing API key). Recommended: configure key in PatBeam Settings -> Patent Data and re-run.
 
 Reply with IDs to run (e.g., `rung-3`), `all`, a custom steer, or `stop`.
 ```

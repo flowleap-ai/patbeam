@@ -9,6 +9,7 @@ use tracing::warn;
 use crate::acp::{explained, AgentSession};
 use crate::agents::latest_provider_session_id;
 use crate::captain::{limits_for, no_captain_on, CaptainState, Captains};
+use crate::config::extensions::is_patent_data_extension;
 use crate::config::{Config, ExtensionConfig};
 use crate::providers::base::Provider;
 use crate::providers::provider_registry::ProviderEntry;
@@ -75,6 +76,8 @@ type SharedProviders = HashMap<String, (u64, Arc<dyn Provider>)>;
 pub struct ProviderManager {
     shared: tokio::sync::Mutex<SharedProviders>,
     sessions: Mutex<HashMap<String, SessionSlot>>,
+    /// The patent data extension, keys included, that each session-bound backend started with.
+    patent_data: Mutex<HashMap<String, ExtensionConfig>>,
     disabled_extension_keys: Arc<HashSet<String>>,
 }
 
@@ -106,11 +109,8 @@ impl ProviderManager {
             return Ok(Backend::Provider(provider));
         };
 
-        let config = agent_config(
-            &self.extensions(session),
-            session.working_dir.clone(),
-            false,
-        )?;
+        let extensions = self.extensions(session).await;
+        let config = agent_config(&extensions, session.working_dir.clone(), false)?;
         let saved = sessions.get_session(&session.id, true).await?;
         let saved_session_id = saved
             .conversation
@@ -142,6 +142,9 @@ impl ProviderManager {
             .update_mode(session.goose_mode)
             .await
             .map_err(|error| explained("Failed to propagate mode to agent", error))?;
+        if !agent.is_captain() {
+            self.remember_patent_data(&session.id, &extensions);
+        }
         let backend = Backend::Agent(Arc::new(agent));
         *slot = Some(backend.clone());
         Ok(backend)
@@ -167,13 +170,48 @@ impl ProviderManager {
             .await
     }
 
-    fn extensions(&self, session: &Session) -> Vec<ExtensionConfig> {
+    /// An agent starts its MCP servers itself and cannot read goose's secrets, so the patent
+    /// data extension is handed over with its office keys filled in.
+    pub(super) async fn extensions(&self, session: &Session) -> Vec<ExtensionConfig> {
         let mut extensions = EnabledExtensionsState::extensions_or_default(
             Some(&session.extension_data),
             Config::global(),
         );
         extensions.retain(|config| !self.disabled_extension_keys.contains(&config.key()));
+        for extension in extensions
+            .iter_mut()
+            .filter(|extension| is_patent_data_extension(extension))
+        {
+            match extension.clone().resolve(Config::global()).await {
+                Ok(resolved) => *extension = resolved,
+                Err(error) => warn!("Could not read the patent office keys: {error}"),
+            }
+        }
         extensions
+    }
+
+    pub(super) fn remember_patent_data(&self, session_id: &str, extensions: &[ExtensionConfig]) {
+        let mut patent_data = self.patent_data.lock().unwrap();
+        match extensions.iter().find(|e| is_patent_data_extension(e)) {
+            Some(extension) => patent_data.insert(session_id.to_string(), extension.clone()),
+            None => patent_data.remove(session_id),
+        };
+    }
+
+    /// Stops a backend that started with other patent office keys than the saved ones. The
+    /// next one continues the same conversation. Only for use between turns.
+    pub(super) async fn release_if_patent_keys_changed(&self, session: &Session) {
+        let started_with = self.patent_data.lock().unwrap().get(&session.id).cloned();
+        let Some(started_with) = started_with else {
+            return;
+        };
+        let extensions = self.extensions(session).await;
+        if extensions
+            .iter()
+            .any(|current| is_patent_data_extension(current) && *current != started_with)
+        {
+            self.release(&session.id);
+        }
     }
 
     async fn create_provider(
@@ -189,9 +227,11 @@ impl ProviderManager {
             return Ok(provider);
         }
 
+        let extensions = self.extensions(session).await;
         let provider = entry
-            .create_with_working_dir(self.extensions(session), session.working_dir.clone())
+            .create_with_working_dir(extensions.clone(), session.working_dir.clone())
             .await?;
+        self.remember_patent_data(&session.id, &extensions);
         let model_config = entry.normalize_model_config(model_config_for(session)?)?;
         if let Err(e) = provider.apply_model_selection(&model_config).await {
             warn!("Failed to apply model selection to provider: {e}");
@@ -219,6 +259,7 @@ impl ProviderManager {
     }
 
     pub fn release(&self, session_id: &str) {
+        self.patent_data.lock().unwrap().remove(session_id);
         // Dropping an agent waits for its process; the binding makes that happen after
         // the map is unlocked.
         let _slot = self.sessions.lock().unwrap().remove(session_id);

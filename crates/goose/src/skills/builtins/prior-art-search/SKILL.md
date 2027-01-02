@@ -38,7 +38,7 @@ Load `prior-art-search/references/search-syntax-and-craft.md` and call `get_sear
    - **Count calibration:** >1,000 hits -> add the next discriminating feature or narrow subgroup; <10 hits -> broaden (drop classification, OR synonyms, widen date window).
 2. **Emit a reproducible Search Statement block** for each primary query (`Search Statement v1`, `v2`, ...) showing concepts, synonyms, CPC codes, exact syntax, hit count, and (for EPO CQL) a properly encoded Espacenet link.
 3. **Handle non-hit outcomes honestly:**
-   - *Missing API key:* complete all live offices and keyless NPL fully, log the unsearched office as a **Missing-Key Gap** (directing the user to PatBeam Settings -> Extensions -> PatBeam Patent Data), and never silently bypass a key-gated office with web scraping.
+   - *Missing API key:* complete all live offices and keyless NPL fully, log the unsearched office as a **Missing-Key Gap** (directing the user to PatBeam Settings -> Patent Data), and never silently bypass a key-gated office with web scraping.
    - *Outage / rate limit:* retry once or note the service outage as an open gap — never report an outage as "no prior art".
    - *Clean zero:* reformulate (synonyms, drop CPC filter, sibling office) before concluding zero hits.
 

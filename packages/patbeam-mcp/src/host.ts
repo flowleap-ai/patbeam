@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type {
   ConnectorCredentialMap,
   ConnectorHost,
@@ -15,6 +16,32 @@ export const KEY_VARIABLES: Readonly<Record<ConnectorProvider, readonly string[]
   mistral: ['MISTRAL_API_KEY'],
   dpma: ['DPMA_CONNECT_PLUS_USERNAME', 'DPMA_CONNECT_PLUS_PASSWORD'],
 };
+
+export interface OfficeKeySetup {
+  readonly name: string;
+  readonly signupUrl: string;
+}
+
+export const OFFICE_KEY_SETUP: Readonly<Partial<Record<ConnectorProvider, OfficeKeySetup>>> = {
+  epoOps: { name: 'European Patent Office (EPO OPS)', signupUrl: 'https://developers.epo.org/' },
+  usptoOdp: { name: 'USPTO Open Data Portal', signupUrl: 'https://data.uspto.gov/' },
+  mistral: { name: 'Mistral OCR', signupUrl: 'https://console.mistral.ai/' },
+  dpma: {
+    name: 'DPMAconnectPlus',
+    signupUrl:
+      'https://www.dpma.de/english/services/online_services/dpmaconnectplus/index.html',
+  },
+};
+
+const missingKeys = new AsyncLocalStorage<(provider: ConnectorProvider) => void>();
+
+/** Runs one tool call and reports each provider whose key it asked for and did not find. */
+export function watchMissingKeys<T>(
+  onMissing: (provider: ConnectorProvider) => void,
+  run: () => Promise<T>
+): Promise<T> {
+  return missingKeys.run(onMissing, run);
+}
 
 function envValue(env: Env, name: string): string | undefined {
   const value = env[name]?.trim();
@@ -102,7 +129,9 @@ export function createPatBeamHost(options: PatBeamHostOptions = {}): ConnectorHo
           owner: 'user',
         };
       }
-      return creds ? { status: 'available', credentials: creds, owner: 'user' } : { status: 'missing' };
+      if (creds) return { status: 'available', credentials: creds, owner: 'user' };
+      missingKeys.getStore()?.(provider);
+      return { status: 'missing' };
     },
     logger: {
       info: () => {
