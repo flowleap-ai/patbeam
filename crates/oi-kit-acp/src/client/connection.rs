@@ -1,8 +1,8 @@
 use crate::client::{convert, process, AgentProcess, ConfigOption, McpServer, Snapshot};
 use agent_client_protocol::schema::v1::{
     CancelNotification, ClientCapabilities, CloseSessionRequest, ContentBlock, ContentChunk,
-    InitializeRequest, LoadSessionRequest, NewSessionRequest, PermissionOption, PromptRequest,
-    RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
+    InitializeRequest, LoadSessionRequest, Meta, NewSessionRequest, PermissionOption,
+    PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
     SessionConfigOption, SessionConfigValueId, SessionId, SessionNotification, SessionUpdate,
     SetSessionConfigOptionRequest, SetSessionModeRequest, StopReason, TextContent, ToolCallContent,
     ToolCallStatus, ToolKind, Usage, AGENT_METHOD_NAMES,
@@ -10,10 +10,11 @@ use agent_client_protocol::schema::v1::{
 use agent_client_protocol::schema::{MaybeUndefined, ProtocolVersion};
 use agent_client_protocol::{Agent, ByteStreams, Client, ConnectTo, ConnectionTo, Responder};
 use anyhow::{Context, Result};
+use oi_kit_provider_types::permission::Permission;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{mpsc, oneshot, watch, OwnedMutexGuard};
 use tokio_util::compat::{TokioAsyncReadCompatExt as _, TokioAsyncWriteCompatExt as _};
@@ -106,6 +107,8 @@ pub(crate) struct Shared {
     // updates of a prompt that was cancelled cannot land in the one that follows.
     pub(crate) prompt_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) prompts_started: AtomicU64,
+    pub(crate) session_meta: Mutex<Option<Meta>>,
+    pub(crate) refuses_permissions: AtomicBool,
 }
 
 fn cancelled() -> RequestPermissionResponse {
@@ -328,6 +331,12 @@ pub(crate) async fn run(
                 let shared = shared.clone();
                 let prompt_tx = prompt_tx.clone();
                 async move |request: RequestPermissionRequest, responder, _cx| {
+                    if shared.refuses_permissions.load(Ordering::Acquire) {
+                        return responder.respond(convert::permission_response(
+                            &request.options,
+                            Permission::DenyOnce,
+                        ));
+                    }
                     let Some(tx) = prompt_tx.lock().unwrap().clone() else {
                         return responder.respond(cancelled());
                     };
@@ -414,10 +423,16 @@ async fn handle_requests(
                 // session every update is accepted, so the ones it sends first are kept.
                 let previous = shared.snapshot.borrow().clone();
                 shared.update(|snapshot| *snapshot = Snapshot::default());
+                let meta = shared.session_meta.lock().unwrap().clone();
                 let result = cx
-                    .send_request(NewSessionRequest::new(work_dir).mcp_servers(
-                        convert::mcp_servers(&mcp_servers, &capabilities.mcp_capabilities),
-                    ))
+                    .send_request(
+                        NewSessionRequest::new(work_dir)
+                            .mcp_servers(convert::mcp_servers(
+                                &mcp_servers,
+                                &capabilities.mcp_capabilities,
+                            ))
+                            .meta(meta),
+                    )
                     .block_task()
                     .await
                     .map(|session| {
@@ -449,11 +464,15 @@ async fn handle_requests(
                         session_id: Some(session_id.0.to_string()),
                         ..Default::default()
                     });
+                    let meta = shared.session_meta.lock().unwrap().clone();
                     match cx
                         .send_request(
-                            LoadSessionRequest::new(session_id.clone(), work_dir).mcp_servers(
-                                convert::mcp_servers(&mcp_servers, &capabilities.mcp_capabilities),
-                            ),
+                            LoadSessionRequest::new(session_id.clone(), work_dir)
+                                .mcp_servers(convert::mcp_servers(
+                                    &mcp_servers,
+                                    &capabilities.mcp_capabilities,
+                                ))
+                                .meta(meta),
                         )
                         .block_task()
                         .await

@@ -1,11 +1,12 @@
 use crate::acp::custom_requests::GooseExtension;
 use crate::acp::server::{meta_string, meta_tags, validate_absolute_cwd, ResultExt};
 use crate::agents::ExtensionLoadResult;
+use crate::captain::{ensure_can_lead, CaptainState};
 use crate::config::{Config, GooseMode};
 use crate::model_config::resolve_provider_and_model_config;
 use crate::providers::get_from_registry;
 use crate::recipe::Recipe;
-use crate::session::{ExtensionData, Session, SessionType};
+use crate::session::{ExtensionData, ExtensionState, Session, SessionType};
 
 use super::AcpConnection;
 use agent_client_protocol::schema::v1::{Meta, NewSessionRequest, NewSessionResponse, SessionId};
@@ -159,13 +160,19 @@ impl AcpConnection {
 
         let goose_extensions = meta_goose_extensions(args.meta.as_ref())?;
         let recipe_extensions = rendered.as_ref().and_then(|r| r.extensions.as_deref());
-        let extension_data = self.build_enabled_extensions_data(
+        let mut extension_data = self.build_enabled_extensions_data(
             config,
             session,
             args.mcp_servers,
             goose_extensions,
             recipe_extensions,
         )?;
+        if meta_bool(args.meta.as_ref(), "captain")? {
+            ensure_can_lead(&provider).await.invalid_params_err()?;
+            CaptainState::new(&session.id)
+                .to_extension_data(&mut extension_data)
+                .internal_err_ctx("Failed to make the session a captain")?;
+        }
 
         self.apply_initial_session_config(
             &session.id,

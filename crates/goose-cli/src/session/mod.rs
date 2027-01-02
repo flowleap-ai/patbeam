@@ -2096,7 +2096,7 @@ pub(crate) async fn session_backend(
     session.provider_name = Some(provider_name.to_string());
     services
         .providers
-        .backend_for(&session, &services.session_manager)
+        .backend_for(&session, &services.session_manager, &services.captains)
         .await
 }
 

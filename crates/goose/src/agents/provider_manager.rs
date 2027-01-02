@@ -8,6 +8,7 @@ use tracing::warn;
 
 use crate::acp::{explained, AgentSession};
 use crate::agents::latest_provider_session_id;
+use crate::captain::{limits_for, no_captain_on, CaptainState, Captains};
 use crate::config::{Config, ExtensionConfig};
 use crate::providers::base::Provider;
 use crate::providers::provider_registry::ProviderEntry;
@@ -89,6 +90,7 @@ impl ProviderManager {
         &self,
         session: &Session,
         sessions: &SessionManager,
+        captains: &Captains,
     ) -> Result<Backend> {
         let name = provider_name_for(session)?;
         let slot = self.slot(&session.id);
@@ -114,8 +116,22 @@ impl ProviderManager {
             .conversation
             .as_ref()
             .and_then(|conversation| latest_provider_session_id(conversation.messages(), &name));
-        let agent =
-            AgentSession::connect(name, session.goose_mode, config, saved_session_id).await?;
+        let agent = if CaptainState::of(session).is_some() {
+            let limits =
+                limits_for(&name, &session.working_dir)?.ok_or_else(|| no_captain_on(&name))?;
+            let tools = captains.tools_for(&session.id).await?;
+            AgentSession::connect_captain(
+                name,
+                session.goose_mode,
+                config,
+                saved_session_id,
+                limits,
+                tools,
+            )
+            .await?
+        } else {
+            AgentSession::connect(name, session.goose_mode, config, saved_session_id).await?
+        };
         let model_config = entry.normalize_model_config(model_config_for(session)?)?;
         if let Err(e) = agent.apply_model(&model_config.model_name).await {
             warn!("Failed to apply model selection to agent: {e}");

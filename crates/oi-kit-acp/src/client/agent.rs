@@ -18,6 +18,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 pub struct AgentProcess {
     pub command: PathBuf,
     pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
     pub env_remove: Vec<String>,
 }
 
@@ -255,6 +256,19 @@ impl AcpAgent {
             .clone()
             .map(SessionId::new)
             .context("no ACP session is open")
+    }
+
+    /// Sent as `_meta` with every session that is opened from here on.
+    pub fn set_session_meta(&self, meta: serde_json::Map<String, serde_json::Value>) {
+        *self.shared.session_meta.lock().unwrap() = Some(meta);
+    }
+
+    /// Rejects every permission that the agent asks for from here on, without showing it
+    /// in the turn.
+    pub fn refuse_permissions(&self) {
+        self.shared
+            .refuses_permissions
+            .store(true, Ordering::Release);
     }
 
     pub async fn open_new(&self, work_dir: &Path, mcp_servers: &[McpServer]) -> Result<()> {

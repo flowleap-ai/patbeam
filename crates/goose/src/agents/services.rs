@@ -18,7 +18,7 @@ use crate::agents::extension::{ExtensionConfig, ExtensionError, ExtensionResult}
 use crate::agents::extension_manager::{
     client_context, ExtensionManager, ExtensionMutation, ExtensionSet,
 };
-use crate::agents::platform_extensions::{PlatformExtensionContext, PlatformExtensions};
+use crate::agents::platform_extensions::{captain, PlatformExtensionContext, PlatformExtensions};
 use crate::agents::provider_manager::{provider_name_for, Backend, ProviderManager};
 use crate::agents::session_runtime::{Attachment, SessionRuntime};
 use crate::agents::state_machine::{
@@ -36,6 +36,7 @@ use crate::agents::types::{
     SessionConfig, DEFAULT_ON_FAILURE_TIMEOUT_SECONDS, DEFAULT_RETRY_TIMEOUT_SECONDS,
 };
 use crate::agents::AgentEvent;
+use crate::captain::CaptainState;
 use crate::config::permission::PermissionManager;
 use crate::config::{extensions::name_to_key, get_extension_by_name};
 use crate::config::{Config, GooseMode};
@@ -614,6 +615,7 @@ impl StateMachineServices {
             .runtime
             .runs
             .set_services(Arc::downgrade(&services));
+        services.captains.set_services(Arc::downgrade(&services));
         if let Some(scheduler) = &services.scheduler {
             scheduler.run_jobs_on(&services);
         }
@@ -626,6 +628,15 @@ impl StateMachineServices {
         self.runtime.steer(session_id, message).await;
         self.emit_user_prompt_submit(&session, prompt).await;
         Ok(())
+    }
+
+    /// The messages that came too late for the turn, as one.
+    pub(crate) async fn take_pending_steers(&self, session_id: &str) -> Option<Message> {
+        let steers = self.runtime.take_pending_steers(session_id).await;
+        steers.into_iter().reduce(|mut all, next| {
+            all.content.extend(next.content);
+            all
+        })
     }
 
     pub fn discard_pending_steers(&self, session_id: &str) {
@@ -800,7 +811,7 @@ impl StateMachineServices {
     pub async fn backend(&self, session_id: &str) -> Result<Backend> {
         let session = self.session_manager.get_session(session_id, false).await?;
         self.providers
-            .backend_for(&session, &self.session_manager)
+            .backend_for(&session, &self.session_manager, &self.captains)
             .await
     }
 
@@ -1336,6 +1347,15 @@ impl StateMachineServices {
             .as_ref()
             .map(|conversation| conversation.messages().as_slice())
             .unwrap_or_default();
+        if CaptainState::of(&session).is_some() {
+            let limited = match &backend {
+                Backend::Provider(provider) => !provider.manages_own_context(),
+                Backend::Agent(agent) => agent.is_captain(),
+            };
+            if !limited {
+                return Err(crate::captain::no_captain_on(backend.name()));
+            }
+        }
         let steer_queue = self.runtime.steer_queue(&session_id);
         let machine = match backend {
             Backend::Provider(provider) => {
@@ -1504,7 +1524,7 @@ impl StateMachineServices {
         session.model_config = Some(model_config.clone());
         let backend = self
             .providers
-            .backend_for(&session, &self.session_manager)
+            .backend_for(&session, &self.session_manager, &self.captains)
             .await
             .map_err(|error| explained("Could not create provider", error))?;
 
@@ -1707,6 +1727,10 @@ impl Drop for TurnEnd {
 }
 
 fn selection(session: &Session) -> Vec<ExtensionConfig> {
+    // A captain keeps the matter's extensions only to pass them on to its chats.
+    if CaptainState::of(session).is_some() {
+        return vec![captain::config()];
+    }
     crate::session::EnabledExtensionsState::from_extension_data(&session.extension_data)
         .map(|state| state.extensions)
         .unwrap_or_default()

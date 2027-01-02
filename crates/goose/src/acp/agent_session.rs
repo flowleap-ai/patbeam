@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use tracing::warn;
 
 use super::explained;
+use crate::captain::AgentLimits;
 use crate::config::{Config, ExtensionConfig, GooseMode};
 use crate::providers::base::current_working_dir;
 use crate::providers::provider_registry::AgentConfigBuilder;
@@ -56,6 +57,7 @@ pub struct AgentSession {
     /// PatBeam patent doctrine + firm style + matter context injected on the first
     /// ACP turn so external CLI agents follow PatBeam's patent rules.
     pub(crate) patent_preamble: Option<String>,
+    is_captain: bool,
 }
 
 impl AgentSession {
@@ -65,16 +67,67 @@ impl AgentSession {
         config: AgentConfig,
         saved_session_id: Option<&str>,
     ) -> Result<Self> {
-        let agent = AcpAgent::connect(AgentProcess {
-            command: config.command.clone(),
-            args: config.args.clone(),
-            env_remove: config.env_remove.clone(),
-        })
-        .await?;
+        let agent = start(&config, Vec::new()).await?;
         let mut session = Self::open(name, goose_mode, config, agent, saved_session_id).await?;
         session.patent_preamble =
             crate::agents::state_machine::format_acp_patent_preamble(&session.config.work_dir);
         Ok(session)
+    }
+
+    /// An agent that leads other chats, with no tools but those for that.
+    pub(crate) async fn connect_captain(
+        name: String,
+        goose_mode: GooseMode,
+        mut config: AgentConfig,
+        saved_session_id: Option<&str>,
+        limits: AgentLimits,
+        tools: McpServer,
+    ) -> Result<Self> {
+        config.args.extend(limits.args.iter().cloned());
+        let agent = start(&config, limits.env.clone()).await?;
+        Self::open_captain(
+            name,
+            goose_mode,
+            config,
+            agent,
+            saved_session_id,
+            limits,
+            tools,
+        )
+        .await
+    }
+
+    pub(crate) async fn open_captain(
+        name: String,
+        goose_mode: GooseMode,
+        mut config: AgentConfig,
+        agent: AcpAgent,
+        saved_session_id: Option<&str>,
+        limits: AgentLimits,
+        tools: McpServer,
+    ) -> Result<Self> {
+        agent.refuse_permissions();
+        if let Some(meta) = limits.session_meta {
+            agent.set_session_meta(meta);
+        }
+        config.mcp_servers = vec![tools];
+        for modes in config.mode_mapping.values_mut() {
+            *modes = vec![limits.mode.to_string()];
+        }
+        let mut session = Self::open(name, goose_mode, config, agent, saved_session_id).await?;
+        session.patent_preamble = [
+            crate::agents::state_machine::format_acp_patent_preamble(&session.config.work_dir),
+            crate::agents::platform_extensions::captain::instructions(),
+        ]
+        .into_iter()
+        .flatten()
+        .reduce(|doctrine, captain| format!("{doctrine}\n\n{captain}"));
+        session.is_captain = true;
+        Ok(session)
+    }
+
+    pub(crate) fn is_captain(&self) -> bool {
+        self.is_captain
     }
 
     #[doc(hidden)]
@@ -141,6 +194,7 @@ impl AgentSession {
             goose_mode: Mutex::new(goose_mode),
             applied_model: Mutex::new(applied_model),
             patent_preamble: None,
+            is_captain: false,
         })
     }
 
@@ -275,6 +329,16 @@ impl AgentSession {
                 .await,
         )
     }
+}
+
+async fn start(config: &AgentConfig, env: Vec<(String, String)>) -> Result<AcpAgent> {
+    AcpAgent::connect(AgentProcess {
+        command: config.command.clone(),
+        args: config.args.clone(),
+        env,
+        env_remove: config.env_remove.clone(),
+    })
+    .await
 }
 
 async fn configure(agent: &AcpAgent, config: &AgentConfig, goose_mode: GooseMode) -> Result<()> {

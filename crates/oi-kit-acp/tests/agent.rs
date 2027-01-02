@@ -897,3 +897,34 @@ async fn stop_reasons_and_option_categories_keep_their_protocol_names() {
         );
     }
 }
+
+#[tokio::test]
+async fn an_agent_whose_permissions_are_refused_asks_nobody() {
+    use PermissionOptionKind::{AllowAlways, AllowOnce, RejectOnce};
+    let (agent, mock) = connect(MockAgent {
+        prompts: vec![vec![
+            permission_request("edit", &[AllowOnce, RejectOnce]),
+            permission_request("no-way-to-reject", &[AllowAlways]),
+        ]],
+        ..Default::default()
+    })
+    .await;
+    let meta = serde_json::json!({ "limits": { "tools": [] } });
+    agent.set_session_meta(meta.as_object().unwrap().clone());
+    agent.refuse_permissions();
+    agent.open_new(Path::new("/work"), &[]).await.unwrap();
+
+    let events = run_prompt(&agent).await;
+
+    assert!(!events
+        .iter()
+        .any(|event| matches!(event, TurnEvent::Permission { .. })));
+    assert_eq!(mock.received("session/new")[0]["_meta"], meta);
+    assert_eq!(
+        mock.received("session/request_permission"),
+        [
+            serde_json::json!({ "outcome": { "outcome": "selected", "optionId": "RejectOnce" } }),
+            withdrawn(),
+        ]
+    );
+}

@@ -36,8 +36,9 @@ impl InferenceRequestPreparer<Session> for GooseInferenceRequestPreparer<'_> {
         &self,
         session: &Session,
         conversation: &Conversation,
-        input: InferenceInput,
+        mut input: InferenceInput,
     ) -> Result<PreparedInferenceRequest> {
+        crate::agents::platform_extensions::captain::restrict(session, &mut input);
         #[cfg(feature = "code-mode")]
         let code_execution_mode = self
             .tool_snapshot
