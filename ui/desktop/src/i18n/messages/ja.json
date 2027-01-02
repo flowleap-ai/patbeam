@@ -4320,7 +4320,7 @@
     "defaultMessage": "通知"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "PatBeamがタスクを実行中はコンピューターがスリープしないようにします（画面はロックされる場合があります）"
+    "defaultMessage": "PatBeamがタスクを実行中はコンピューターがスリープしないようにします（画面はロックされる場合があります）。ノートパソコンのふたを閉じるとスリープします。"
   },
   "settings.preventSleep.title": {
     "defaultMessage": "スリープを防止"

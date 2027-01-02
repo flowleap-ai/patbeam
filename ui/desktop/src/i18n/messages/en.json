@@ -4320,7 +4320,7 @@
     "defaultMessage": "Notifications"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Keep your computer awake while PatBeam is running a task (screen can still lock)"
+    "defaultMessage": "Keep your computer awake while PatBeam is running a task (screen can still lock). Closing a laptop's lid still puts it to sleep."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Prevent Sleep"

@@ -4320,7 +4320,7 @@
     "defaultMessage": "Уведомления"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Не давать компьютеру засыпать, пока PatBeam выполняет задачу (экран все равно может блокироваться)"
+    "defaultMessage": "Не давать компьютеру засыпать, пока PatBeam выполняет задачу (экран все равно может блокироваться). При закрытии крышки ноутбук всё равно перейдёт в спящий режим."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Запретить сон"

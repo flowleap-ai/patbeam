@@ -4320,7 +4320,7 @@
     "defaultMessage": "通知"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "在 PatBeam 執行工作時讓電腦保持喚醒狀態（螢幕仍可鎖定）"
+    "defaultMessage": "在 PatBeam 執行工作時讓電腦保持喚醒狀態（螢幕仍可鎖定）。闔上筆記型電腦的上蓋仍會使其進入睡眠。"
   },
   "settings.preventSleep.title": {
     "defaultMessage": "防止睡眠"

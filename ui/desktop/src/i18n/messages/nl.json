@@ -4320,7 +4320,7 @@
     "defaultMessage": "Meldingen"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Houd je computer wakker zolang PatBeam aan een taak werkt (het scherm mag wel op slot)"
+    "defaultMessage": "Houd je computer wakker zolang PatBeam aan een taak werkt (het scherm mag wel op slot). Als je een laptop dichtklapt, gaat hij nog steeds in slaapstand."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Slaapstand voorkomen"

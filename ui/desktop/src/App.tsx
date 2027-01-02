@@ -25,6 +25,7 @@ import OnboardingGuard from './components/onboarding/OnboardingGuard';
 import { createSession } from './sessions';
 import { acpListSessions, acpDeleteSession, acpGetSessionListItem } from './acp/sessions';
 import { acpChatSessionStore } from './acp/chatSessionStore';
+import { startWorkReporter } from './acp/workReporter';
 
 import { ChatType } from './types/chat';
 import { UserInput } from './types/message';
@@ -662,6 +663,8 @@ export function AppInner() {
   useEffect(() => {
     return registerPlatformEventHandlers();
   }, []);
+
+  useEffect(() => startWorkReporter(), []);
 
   if (fatalError) {
     return <ErrorUI error={errorMessage(fatalError)} />;

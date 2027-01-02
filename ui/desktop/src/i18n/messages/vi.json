@@ -4320,7 +4320,7 @@
     "defaultMessage": "Thông báo"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Giữ máy tính của bạn luôn hoạt động trong khi PatBeam đang chạy một tác vụ (màn hình vẫn có thể khóa)"
+    "defaultMessage": "Giữ máy tính của bạn luôn hoạt động trong khi PatBeam đang chạy một tác vụ (màn hình vẫn có thể khóa). Đóng nắp máy tính xách tay vẫn khiến máy chuyển sang chế độ ngủ."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Ngăn chế độ ngủ"

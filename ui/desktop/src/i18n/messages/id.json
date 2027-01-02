@@ -4320,7 +4320,7 @@
     "defaultMessage": "Notifikasi"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Jaga komputer Anda tetap menyala saat PatBeam menjalankan tugas (layar tetap dapat terkunci)"
+    "defaultMessage": "Jaga komputer Anda tetap menyala saat PatBeam menjalankan tugas (layar tetap dapat terkunci). Menutup layar laptop tetap membuatnya masuk ke mode tidur."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Cegah Tidur"
