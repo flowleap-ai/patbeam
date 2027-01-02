@@ -4320,7 +4320,7 @@
     "defaultMessage": "Pemberitahuan"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Pastikan komputer anda kekal terjaga semasa PatBeam sedang menjalankan tugasan (skrin masih boleh dikunci)"
+    "defaultMessage": "Pastikan komputer anda kekal terjaga semasa PatBeam sedang menjalankan tugasan (skrin masih boleh dikunci). Menutup skrin komputer riba tetap menyebabkannya tidur."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Cegah Tidur"

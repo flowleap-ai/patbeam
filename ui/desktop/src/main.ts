@@ -32,6 +32,7 @@ import { configureProxy } from './proxy';
 import { startGooseServe } from './gooseServe';
 import { getLoginShellPath } from './loginShellPath';
 import { GooseServeLeaseRegistry, type GooseServeLease } from './gooseServeLeaseRegistry';
+import { KeepAwake } from './keepAwake';
 import { normalizeAcpHttpBaseUrl } from './acp/url';
 import { expandTilde, sanitizeGoosePathRoot } from './utils/pathUtils';
 import log from './utils/logger';
@@ -467,7 +468,8 @@ if (process.platform !== 'darwin') {
         const parsedUrl = new URL(protocolUrl);
         // If it's a bot/recipe URL, reuse an existing window or open a new one
         if (parsedUrl.hostname === 'bot' || parsedUrl.hostname === 'recipe') {
-          app.whenReady()
+          app
+            .whenReady()
             .then(() => handleRecipeDeepLink(protocolUrl, parsedUrl))
             .catch((error) => log.error('[Main] Failed to open recipe link:', errorMessage(error)));
           return; // Skip the rest of the handler
@@ -984,7 +986,7 @@ function getRegularWindows(): BrowserWindow[] {
 
 const gooseServeLeases = new GooseServeLeaseRegistry(log);
 
-const windowPowerSaveBlockers = new Map<number, number>(); // windowId -> blockerId
+const keepAwake = new KeepAwake(powerSaveBlocker, () => getSettings().enableWakelock);
 // Track pending initial messages per window
 const pendingInitialMessages = new Map<number, string>(); // windowId -> initialMessage
 const pendingInitialMessageNoAutoSubmit = new Set<number>(); // windowIds whose initialMessage should NOT auto-submit
@@ -1450,7 +1452,13 @@ const createChat = async (
   }
   windowMap.set(windowId, mainWindow);
   mainWindow.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
-    if (isMainFrame && !isSameDocument) reactReadyWindows.delete(windowId);
+    if (isMainFrame && !isSameDocument) {
+      reactReadyWindows.delete(windowId);
+      keepAwake.setWindowWorking(windowId, false);
+    }
+  });
+  mainWindow.webContents.on('render-process-gone', () => {
+    keepAwake.setWindowWorking(windowId, false);
   });
 
   // Handle window closure
@@ -1463,21 +1471,7 @@ const createChat = async (
     pendingRecipeDeepLinks.delete(windowId);
     reactReadyWindows.delete(windowId);
 
-    if (windowPowerSaveBlockers.has(windowId)) {
-      const blockerId = windowPowerSaveBlockers.get(windowId)!;
-      try {
-        powerSaveBlocker.stop(blockerId);
-        console.log(
-          `[Main] Stopped power save blocker ${blockerId} for closing window ${windowId}`
-        );
-      } catch (error) {
-        console.error(
-          `[Main] Failed to stop power save blocker ${blockerId} for window ${windowId}:`,
-          error
-        );
-      }
-      windowPowerSaveBlockers.delete(windowId);
-    }
+    keepAwake.setWindowWorking(windowId, false);
   });
 
   mainWindow.loadURL(formattedUrl);
@@ -1976,6 +1970,10 @@ ipcMain.handle('set-setting', (_event, key: SettingKey, value: unknown) => {
     appConfig.GOOSE_LOCALE = getConfiguredGooseLocale();
   }
 
+  if (key === 'enableWakelock') {
+    keepAwake.refresh();
+  }
+
   // Re-register shortcuts if keyboard shortcuts changed
   if (key === 'keyboardShortcuts') {
     registerGlobalShortcuts();
@@ -2124,25 +2122,16 @@ ipcMain.handle('set-wakelock', async (_event, enable: boolean) => {
     s.enableWakelock = enable;
   });
 
-  // Stop all existing power save blockers when disabling the setting
-  if (!enable) {
-    for (const [windowId, blockerId] of windowPowerSaveBlockers.entries()) {
-      try {
-        powerSaveBlocker.stop(blockerId);
-        console.log(
-          `[Main] Stopped power save blocker ${blockerId} for window ${windowId} due to wakelock setting disabled`
-        );
-      } catch (error) {
-        console.error(
-          `[Main] Failed to stop power save blocker ${blockerId} for window ${windowId}:`,
-          error
-        );
-      }
-    }
-    windowPowerSaveBlockers.clear();
-  }
+  keepAwake.refresh();
 
   return true;
+});
+
+ipcMain.on('set-work-running', (event, running: boolean) => {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (window && windowMap.has(window.id)) {
+    keepAwake.setWindowWorking(window.id, running);
+  }
 });
 
 ipcMain.handle('get-wakelock-state', () => {
@@ -3164,21 +3153,6 @@ app.on('will-quit', async () => {
     log.info(`App quitting, cleaning up ${gooseServeLeaseCount} backend lease(s)`);
     await gooseServeLeases.cleanupAll();
   }
-
-  for (const [windowId, blockerId] of windowPowerSaveBlockers.entries()) {
-    try {
-      powerSaveBlocker.stop(blockerId);
-      console.log(
-        `[Main] Stopped power save blocker ${blockerId} for window ${windowId} during app quit`
-      );
-    } catch (error) {
-      console.error(
-        `[Main] Failed to stop power save blocker ${blockerId} for window ${windowId}:`,
-        error
-      );
-    }
-  }
-  windowPowerSaveBlockers.clear();
 
   globalShortcut.unregisterAll();
 });

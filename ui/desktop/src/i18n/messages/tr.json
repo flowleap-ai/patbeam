@@ -4320,7 +4320,7 @@
     "defaultMessage": "Bildirimler"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "PatBeam bir görevi çalıştırırken bilgisayarınızı uyanık tutun (ekran hala kilitlenebilir)"
+    "defaultMessage": "PatBeam bir görevi çalıştırırken bilgisayarınızı uyanık tutun (ekran hala kilitlenebilir). Dizüstü bilgisayarın kapağını kapatmak onu yine de uyku moduna geçirir."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Uykuyu Önleyin"

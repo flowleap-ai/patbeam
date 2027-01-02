@@ -4320,7 +4320,7 @@
     "defaultMessage": "Benachrichtigungen"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Halten Sie Ihren Computer wach, während PatBeam eine Aufgabe ausführt (der Bildschirm kann sich weiterhin sperren)"
+    "defaultMessage": "Halten Sie Ihren Computer wach, während PatBeam eine Aufgabe ausführt (der Bildschirm kann sich weiterhin sperren). Beim Zuklappen eines Laptops wechselt er trotzdem in den Energiesparmodus."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Energiesparmodus verhindern"

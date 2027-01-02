@@ -4320,7 +4320,7 @@
     "defaultMessage": "सूचनाएं"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "जब PatBeam कोई कार्य चला रहा हो तो अपने कंप्यूटर को चालू रखें (स्क्रीन अभी भी लॉक हो सकती है)"
+    "defaultMessage": "जब PatBeam कोई कार्य चला रहा हो तो अपने कंप्यूटर को चालू रखें (स्क्रीन अभी भी लॉक हो सकती है)। लैपटॉप का ढक्कन बंद करने पर वह फिर भी स्लीप मोड में चला जाता है।"
   },
   "settings.preventSleep.title": {
     "defaultMessage": "नींद रोकें"

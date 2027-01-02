@@ -55,7 +55,7 @@ const i18n = defineMessages({
   preventSleepDesc: {
     id: 'settings.preventSleep.description',
     defaultMessage:
-      'Keep your computer awake while PatBeam is running a task (screen can still lock)',
+      "Keep your computer awake while PatBeam is running a task (screen can still lock). Closing a laptop's lid still puts it to sleep.",
   },
   costTracking: { id: 'settings.costTracking.title', defaultMessage: 'Cost Tracking' },
   costTrackingDesc: {
@@ -184,7 +184,7 @@ interface AppSettingsSectionProps {
 export default function AppSettingsSection({ scrollToSection }: AppSettingsSectionProps) {
   const [menuBarIconEnabled, setMenuBarIconEnabled] = useState(true);
   const [dockIconEnabled, setDockIconEnabled] = useState(true);
-  const [wakelockEnabled, setWakelockEnabled] = useState(true);
+  const [wakelockEnabled, setWakelockEnabled] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [isMacOS, setIsMacOS] = useState(false);
   const [isDockSwitchDisabled, setIsDockSwitchDisabled] = useState(false);

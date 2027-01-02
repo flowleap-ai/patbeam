@@ -28,6 +28,7 @@ export interface AcpChatSessionSnapshot {
   pendingCancelPromptAttemptId: string | null;
 }
 
+type WorkListener = (working: boolean) => void;
 type SnapshotListener = (snapshot: AcpChatSessionSnapshot) => void;
 
 interface StoreEntry extends AcpChatSessionSnapshot {
@@ -117,11 +118,33 @@ export interface AcpChatSessionActions {
 
 interface AcpChatSessionStoreInternal extends AcpChatSessionStore, AcpChatSessionActions {
   subscribe(sessionId: string, listener: (snapshot: AcpChatSessionSnapshot) => void): () => void;
+  hasWorkingSession(): boolean;
+  subscribeToWork(listener: WorkListener): () => void;
 }
 
 function createAcpChatSessionStoreInternal(): AcpChatSessionStoreInternal {
   const sessionsById = new Map<string, StoreEntry>();
   const listenersBySessionId = new Map<string, Set<SnapshotListener>>();
+  const workListeners = new Set<WorkListener>();
+  let working = false;
+
+  const updateWorking = () => {
+    const nowWorking = [...sessionsById.values()].some(isEntryWorking);
+    if (nowWorking === working) {
+      return;
+    }
+    working = nowWorking;
+    for (const listener of workListeners) {
+      listener(working);
+    }
+  };
+
+  const subscribeToWork: AcpChatSessionStoreInternal['subscribeToWork'] = (listener) => {
+    workListeners.add(listener);
+    return () => {
+      workListeners.delete(listener);
+    };
+  };
 
   const getSnapshot: AcpChatSessionStore['getSnapshot'] = (sessionId) => {
     const entry = sessionsById.get(sessionId);
@@ -163,6 +186,7 @@ function createAcpChatSessionStoreInternal(): AcpChatSessionStoreInternal {
 
   const deleteSnapshot: AcpChatSessionActions['deleteSnapshot'] = (sessionId) => {
     sessionsById.delete(sessionId);
+    updateWorking();
   };
 
   const getOrCreateEntry = (sessionId: string): StoreEntry => {
@@ -195,6 +219,7 @@ function createAcpChatSessionStoreInternal(): AcpChatSessionStoreInternal {
   const notify = (sessionId: string, entry: StoreEntry): AcpChatSessionSnapshot => {
     const snapshot = snapshotFromEntry(entry);
     entry.lastSnapshot = snapshot;
+    updateWorking();
     const listeners = listenersBySessionId.get(sessionId);
     if (listeners) {
       for (const listener of listeners) {
@@ -288,6 +313,7 @@ function createAcpChatSessionStoreInternal(): AcpChatSessionStoreInternal {
     }
 
     entry.pendingUserInputRequestIds.delete(userInputRequestId);
+    updateWorking();
 
     if (
       entry.activePromptAttemptId &&
@@ -547,6 +573,8 @@ function createAcpChatSessionStoreInternal(): AcpChatSessionStoreInternal {
   return {
     getSnapshot,
     subscribe,
+    hasWorkingSession: () => working,
+    subscribeToWork,
     deleteSnapshot,
     setSessionMetadata,
     startSessionLoad,
@@ -583,6 +611,9 @@ export const acpChatSessionStore: AcpChatSessionStore = storeFromInternal(
 export const acpChatSessionActions: AcpChatSessionActions = actionsFromStore(
   acpChatSessionStoreInternal
 );
+
+export const hasWorkingAcpSession = acpChatSessionStoreInternal.hasWorkingSession;
+export const subscribeToAcpSessionWork = acpChatSessionStoreInternal.subscribeToWork;
 
 interface AcpChatSessionSnapshotState {
   sessionId: string;
@@ -646,6 +677,15 @@ function actionsFromStore(store: AcpChatSessionStoreInternal): AcpChatSessionAct
     clearActivePromptAttempt: store.clearActivePromptAttempt,
     isCurrentPromptAttempt: store.isCurrentPromptAttempt,
   };
+}
+
+// A session that waits for the user is not working: it must not hold the computer awake
+// for hours over an unanswered question.
+function isEntryWorking(entry: StoreEntry): boolean {
+  return (
+    (entry.activePromptAttemptId !== null || entry.activeRunId !== null) &&
+    entry.pendingUserInputRequestIds.size === 0
+  );
 }
 
 function applyChatStateChanges(entry: StoreEntry, changes: AcpChatStateChange[]): void {

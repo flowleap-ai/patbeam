@@ -4320,7 +4320,7 @@
     "defaultMessage": "Notifiche"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Mantieni il computer attivo mentre PatBeam esegue un'attività (lo schermo può comunque bloccarsi)"
+    "defaultMessage": "Mantieni il computer attivo mentre PatBeam esegue un'attività (lo schermo può comunque bloccarsi). Chiudere il coperchio di un portatile lo mette comunque in sospensione."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Impedisci la sospensione"

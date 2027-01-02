@@ -4320,7 +4320,7 @@
     "defaultMessage": "Notifications"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Maintenez votre ordinateur éveillé pendant que PatBeam exécute une tâche (l'écran peut quand même se verrouiller)"
+    "defaultMessage": "Maintenez votre ordinateur éveillé pendant que PatBeam exécute une tâche (l'écran peut quand même se verrouiller). Fermer l'écran d'un ordinateur portable le met quand même en veille."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Empêcher la mise en veille"

@@ -4320,7 +4320,7 @@
     "defaultMessage": "通知"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "PatBeam 运行任务期间保持电脑不休眠（屏幕仍可锁定）"
+    "defaultMessage": "PatBeam 运行任务期间保持电脑不休眠（屏幕仍可锁定）。合上笔记本电脑的盖子仍会使其休眠。"
   },
   "settings.preventSleep.title": {
     "defaultMessage": "阻止休眠"

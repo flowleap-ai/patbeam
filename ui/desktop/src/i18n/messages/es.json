@@ -4320,7 +4320,7 @@
     "defaultMessage": "Notificaciones"
   },
   "settings.preventSleep.description": {
-    "defaultMessage": "Mantén tu computadora despierta mientras PatBeam ejecuta una tarea (la pantalla aún puede bloquearse)"
+    "defaultMessage": "Mantén tu computadora despierta mientras PatBeam ejecuta una tarea (la pantalla aún puede bloquearse). Al cerrar la tapa de un portátil, este se suspende igualmente."
   },
   "settings.preventSleep.title": {
     "defaultMessage": "Evitar suspensión"
